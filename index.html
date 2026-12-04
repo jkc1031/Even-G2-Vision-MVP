@@ -1,12 +1,17 @@
-<!-- Even G2 Lens - Version 1.0.13 -->
+<!-- Even G2 Lens - Version 1.0.14 -->
 <!DOCTYPE html>
 <html lang="ko" data-immersive-translate-page-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Even G2 Lens v1.0.13</title>
+  <title>Even G2 Lens v1.0.14</title>
   <!-- 배포용 ZIP 파일 생성 라이브러리 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
+  <script type="module">
+    // 이븐 SDK (안경 화면 출력용). 로드 실패 시 일반 사진 기능에는 영향 없음.
+    import * as EvenSDK from "https://esm.sh/@evenrealities/even_hub_sdk";
+    window.EvenSDK = EvenSDK;
+  </script>
   <style>
     :root {
       --bg-color: #0f1115;
@@ -435,6 +440,31 @@
       50% { opacity: 0.65; }
       100% { opacity: 1; }
     }
+    /* 설정 팝업 (Gemini 무료 키 풀 디자인) */
+    .api-modal-panel { background:#0d1117; border:1px solid #1f2937; border-radius:14px; padding:18px; max-width:520px; color:#e2e8f0; box-shadow:0 10px 40px rgba(0,0,0,0.5); }
+    .gk-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+    .gk-title { font-size:15px; font-weight:700; color:#f1f5f9; }
+    .gk-issue { font-size:12px; color:#34d399; text-decoration:none; font-weight:600; }
+    .gk-sub { display:flex; justify-content:space-between; font-size:12px; color:#94a3b8; margin-bottom:6px; }
+    .gk-input-row { display:flex; gap:10px; align-items:stretch; }
+    #apiKeyInput { flex:1; min-width:0; height:64px; background:#0b0f14; border:1px solid #1f6f57; border-radius:10px; padding:10px; color:#e2e8f0; font-family:monospace; font-size:12px; resize:vertical; }
+    .gk-add { background:#10b981; color:#052e21; border:none; border-radius:10px; padding:0 18px; font-weight:700; font-size:14px; cursor:pointer; }
+    .gk-list { margin-top:10px; display:flex; flex-direction:column; gap:8px; max-height:112px; overflow-y:auto; padding-right:4px; }
+    .gk-list::-webkit-scrollbar { width:8px; }
+    .gk-list::-webkit-scrollbar-thumb { background:#475569; border-radius:4px; }
+    .gk-item { display:flex; align-items:center; justify-content:space-between; background:#111827; border:1px solid #1f2937; border-radius:10px; padding:10px 12px; }
+    .gk-left { display:flex; align-items:center; gap:10px; min-width:0; }
+    .gk-badge { font-family:monospace; font-weight:700; font-size:11px; padding:3px 7px; border-radius:6px; background:#052e21; color:#34d399; border:1px solid #065f46; flex-shrink:0; }
+    .gk-key { font-family:monospace; font-size:12px; color:#cbd5e1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .gk-del { background:none; border:none; color:#94a3b8; cursor:pointer; padding:4px; flex-shrink:0; margin-left:8px; }
+    .gk-empty { font-size:12px; color:#64748b; font-style:italic; padding:6px 2px; }
+    .gk-help { font-size:12px; color:#94a3b8; line-height:1.6; margin:10px 0 0; }
+    .gk-model-row { display:flex; gap:8px; align-items:center; margin-top:12px; font-size:12px; color:#94a3b8; }
+    .gk-model-row select { flex:1; background:#0b0f14; color:#e2e8f0; border:1px solid #1f2937; border-radius:8px; padding:8px; font-size:12px; }
+    .gk-foot { display:flex; justify-content:flex-end; gap:10px; margin-top:14px; }
+    .gk-close, .gk-save { border:none; border-radius:10px; padding:10px 22px; font-weight:700; font-size:14px; cursor:pointer; }
+    .gk-close { background:#334155; color:#e2e8f0; }
+    .gk-save { background:#10b981; color:#052e21; }
   </style>
 <style data-id="immersive-translate-input-injected-css"></style></head>
 <body>
@@ -443,7 +473,7 @@
   <div class="app-header">
     <div class="title-group">
       <span class="app-title">Even G2 Lens</span>
-      <span class="version-badge" id="versionBadge">v1.0.13</span>
+      <span class="version-badge" id="versionBadge">v1.0.14</span>
     </div>
     <div style="display:flex; align-items:center; gap:8px;">
       <button type="button" id="btnOpenApiKey" onclick="openApiModal()" title="API 키 설정 열기" style="font-size:12px; font-weight:600; padding:4px 10px; border-radius:8px; background:rgba(4,120,87,0.8); color:#fff; border:1px solid rgba(16,185,129,0.6); cursor:pointer;">⚙ API<span id="headerKeyCount" style="font-family:monospace; font-weight:400; opacity:0.85;"></span></button>
@@ -458,14 +488,14 @@
   <!-- 배포용 ZIP 패키지 카드 -->
   <div class="zip-card" id="zipCard">
     <div class="zip-card-header">
-      <span>📦 배포 패키지 (v1.0.13)</span>
+      <span>📦 배포 패키지 (v1.0.14)</span>
       <button onclick="toggleZipCard()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:15px;">✕</button>
     </div>
     <div class="zip-card-desc">
       GitHub Pages 또는 EvenHub(.ehpk) 배포용 <b>index.html + app.json</b> 패키지입니다. 미리보기 창에서 ZIP 다운로드가 차단되면 아래 복사 버튼을 이용하세요.
     </div>
     <div class="zip-card-actions">
-      <button class="btn-zip-download" onclick="downloadDeployZip()">⬇️ even-g2-lens-v1.0.13.zip 다운로드</button>
+      <button class="btn-zip-download" onclick="downloadDeployZip()">⬇️ even-g2-lens-v1.0.14.zip 다운로드</button>
       <button class="btn-zip-copy" onclick="copyManifestJson()">📋 app.json 복사</button>
       <button class="btn-zip-copy" onclick="copyCleanHtml()">📋 index.html 복사</button>
     </div>
@@ -473,42 +503,47 @@
 
   <!-- 1. Gemini API 키 및 AI 모델 선택 설정 (모달, 기본 숨김) -->
   <div class="api-modal-overlay" id="apiModal" aria-hidden="true" onclick="onApiModalBackdrop(event)">
-  <div class="api-modal-panel" role="dialog" aria-modal="true" aria-label="API 설정">
-    <button type="button" class="api-modal-close" id="apiModalClose" title="닫기" onclick="closeApiModal()">✕</button>
-  <div class="settings-box">
-    <div class="settings-row">
-      <textarea id="apiKeyInput" rows="2" placeholder="Gemini API 키를 여러 개 붙여넣기 (줄바꿈, 쉼표, 공백으로 구분)" autocomplete="off" spellcheck="false" style="flex:1; min-width:0; font-family:monospace; font-size:12px; resize:vertical;"></textarea>
-      <button type="button" onclick="addApiKeysFromInput()">추가</button>
+  <div class="api-modal-panel" role="dialog" aria-modal="true" aria-label="Gemini AI 설정">
+    <div class="gk-head">
+      <span class="gk-title">GEMINI AI 설정 (무료 키)</span>
+      <a class="gk-issue" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">키 발급 ↗</a>
     </div>
-    <div class="settings-row" style="flex-direction:column; align-items:stretch;">
-      <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-sub);">
-        <span>Gemini API 키 목록 (무작위 사용)</span>
-        <span id="apiKeyCount">0개 등록됨</span>
-      </div>
-      <div id="apiKeyChips" style="display:flex; flex-direction:column; gap:6px; max-height:92px; overflow-y:auto;"></div>
+    <div class="gk-sub">
+      <span>Gemini API 키 풀 (부하 분산)</span>
+      <span id="apiKeyCount">0개 등록됨</span>
     </div>
-    <div class="settings-row">
-      <span style="font-size:12px; color:var(--text-sub); white-space:nowrap;">AI 엔진:</span>
+    <div class="gk-input-row">
+      <textarea id="apiKeyInput" rows="2" placeholder="API 키를 여러 개 붙여넣을 수 있습니다. 줄바꿈, 쉼표, 공백으로 구분 (AIza..., AQ...)" autocomplete="off" spellcheck="false"></textarea>
+      <button type="button" class="gk-add" onclick="addApiKeysFromInput()">+ 추가</button>
+    </div>
+    <div id="apiKeyChips" class="gk-list"></div>
+    <p class="gk-help">등록된 키들이 요청마다 번갈아 분산 사용(Round-Robin)됩니다. 입력창은 Enter로 줄바꿈하고, 추가는 + 추가 버튼으로 합니다.</p>
+    <p class="gk-help">키는 번갈아 사용하고, 오류(한도 초과 등)가 나면 다음 키로 자동 전환합니다. 키는 이 브라우저에만 저장됩니다.</p>
+    <div class="gk-model-row">
+      <span>AI 엔진:</span>
       <select id="modelSelect" onchange="saveSelectedModel()">
         <option value="gemini-3.5-flash-lite" selected="">gemini-3.5-flash-lite (기본 · 초고속)</option>
         <option value="gemini-3.5-flash">gemini-3.5-flash (고성능 분석)</option>
       </select>
     </div>
+    <div class="gk-foot">
+      <button type="button" class="gk-close" onclick="closeApiModal()">닫기</button>
+      <button type="button" class="gk-save" onclick="saveApiModal()">저장</button>
+    </div>
   </div>
-  </div>
-  </div>
+</div>
 
   <!-- 2. G2 안경 HUD 미리보기 -->
   <div class="hud-wrapper">
     <div class="hud-header">
-      <span>EVEN G2 HUD DISPLAY (v1.0.13)</span>
+      <span>EVEN G2 HUD DISPLAY (v1.0.14)</span>
       <span id="hudStateTag">READY</span>
     </div>
     <div class="hud-screen" id="hudScreen">아래 [사진 찍기 / 선택]을 눌러 촬영하세요.</div>
   </div>
 
   <!-- 상태 로그 -->
-  <div class="log-box" id="statusLog">상태: v1.0.13 배포용 ZIP 파일 생성 중...</div>
+  <div class="log-box" id="statusLog">상태: v1.0.14 배포용 ZIP 파일 생성 중...</div>
   <div style="margin-top:10px; border:1px solid #cbd5e1; border-radius:10px; padding:8px; background:#f8fafc; color:#0f172a;">
     <div style="font-size:12px; font-weight:700; margin-bottom:4px;">🔍 진단 로그 (사진 촬영 단계 기록)</div>
     <div id="diagEvenLine" style="font-size:11px; color:#475569; margin-bottom:6px;">이븐 SDK: 확인 중...</div>
@@ -567,7 +602,7 @@
     // ==========================================
     // 앱 버전 정보 (ZIP 파일명 및 app.json과 자동 동기화)
     // ==========================================
-    const APP_VERSION = '1.0.13';
+    const APP_VERSION = '1.0.14';
     const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
     // ==========================================
@@ -595,6 +630,7 @@
     window.addEventListener('DOMContentLoaded', () => {
       document.getElementById('versionBadge').textContent = `v${APP_VERSION}`;
       diagInit();
+      waitForEvenSdkAndConnect();
       renderApiKeyList();
 
       const savedModel = localStorage.getItem('gemini_model') || DEFAULT_MODEL;
@@ -753,6 +789,52 @@
       diagRender();
     }
 
+    // ==========================================
+    // 이븐 G2 안경 연결 (QR로 앱 실행 시 안경 상단에 "Even G2 Lens" 표시)
+    // ==========================================
+    let evenBridge = null;
+    let evenStartupDone = false;
+
+    function makeLensStartupPayload(content) {
+      const sdk = window.EvenSDK || {};
+      const textPropData = { containerID: 1, containerName: 'lens_title', xPosition: 0, yPosition: 0, width: 576, height: 288, content: content, isEventCapture: 1 };
+      const textObj = (typeof sdk.TextContainerProperty === 'function') ? new sdk.TextContainerProperty(textPropData) : textPropData;
+      return (typeof sdk.CreateStartUpPageContainer === 'function')
+        ? new sdk.CreateStartUpPageContainer({ containerTotalNum: 1, textObject: [textObj] })
+        : { containerTotalNum: 1, textObject: [textObj] };
+    }
+
+    // 시작 페이지는 앱 세션당 1회만 생성 가능 (두 번째 호출은 거부됨)
+    async function connectEvenGlasses() {
+      if (evenStartupDone) return true;
+      const sdk = window.EvenSDK;
+      if (!sdk || typeof sdk.waitForEvenAppBridge !== 'function') {
+        diagLog('이븐 SDK 없음', 'waitForEvenAppBridge 사용 불가');
+        return false;
+      }
+      evenStartupDone = true;
+      try {
+        evenBridge = await sdk.waitForEvenAppBridge();
+        diagLog('이븐 브리지 연결', '성공');
+        const res = await evenBridge.createStartUpPageContainer(makeLensStartupPayload('Even G2 Lens'));
+        diagLog('안경 시작 화면 요청', 'result ' + JSON.stringify(res));
+        const sdkEl = document.getElementById('diagEvenLine');
+        if (sdkEl) sdkEl.textContent = '이븐 SDK: 연결됨 (안경 상단에 Even G2 Lens 표시 요청)';
+        return true;
+      } catch (e) {
+        diagLog('안경 연결 실패', e && e.message ? e.message : String(e));
+        return false;
+      }
+    }
+
+    // 모듈 로딩이 끝날 때까지 최대 20초 기다렸다가 연결
+    function waitForEvenSdkAndConnect(tries = 0) {
+      if (evenStartupDone) return;
+      if (window.EvenSDK) { connectEvenGlasses(); return; }
+      if (tries >= 40) { diagLog('이븐 SDK 로드 실패', '20초 대기 후 중단 (인터넷/esm.sh 확인)'); return; }
+      setTimeout(() => waitForEvenSdkAndConnect(tries + 1), 500);
+    }
+
     function onPickerOpened(modeName) {
       pendingPickerMode = modeName;
       diagLog('1. 버튼 눌림', modeName);
@@ -820,7 +902,7 @@
 
       if (keys.length === 0) {
         const emptyDiv = document.createElement('div');
-        emptyDiv.style.cssText = 'font-size:11px; color:var(--text-sub); font-style:italic; padding:4px 2px;';
+        emptyDiv.className = 'gk-empty';
         emptyDiv.textContent = '등록된 API 키가 없습니다. 위 입력창에 키를 입력하고 [추가]를 누르세요.';
         chipsEl.appendChild(emptyDiv);
         return;
@@ -828,17 +910,17 @@
 
       keys.forEach((k, idx) => {
         const chip = document.createElement('div');
-        chip.style.cssText = 'display:flex; align-items:center; justify-content:space-between; padding:6px 10px; border:1px solid #334155; border-radius:8px; background:#0e1118; font-size:12px;';
+        chip.className = 'gk-item';
 
         const leftWrap = document.createElement('div');
-        leftWrap.style.cssText = 'display:flex; align-items:center; gap:8px; min-width:0;';
+        leftWrap.className = 'gk-left';
 
         const numBadge = document.createElement('span');
-        numBadge.style.cssText = 'font-family:monospace; font-weight:700; font-size:10px; padding:2px 6px; border-radius:4px; background:#022c22; color:#34d399; border:1px solid #065f46; flex-shrink:0;';
+        numBadge.className = 'gk-badge';
         numBadge.textContent = `#${idx + 1}`;
 
         const keyText = document.createElement('span');
-        keyText.style.cssText = 'font-family:monospace; color:#cbd5e1; font-size:11px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+        keyText.className = 'gk-key';
         keyText.textContent = maskApiKey(k);
         keyText.title = '등록된 Gemini API 키 (마스킹됨)';
 
@@ -847,7 +929,7 @@
 
         const btnDel = document.createElement('button');
         btnDel.type = 'button';
-        btnDel.style.cssText = 'background:none; border:none; color:#94a3b8; padding:4px; cursor:pointer; flex-shrink:0; margin-left:8px;';
+        btnDel.className = 'gk-del';
         btnDel.setAttribute('aria-label', `키 #${idx + 1} 삭제`);
         btnDel.innerHTML = `<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>`;
         btnDel.onclick = (e) => {
@@ -1096,6 +1178,12 @@
         const inp = document.getElementById('apiKeyInput');
         if (inp) inp.focus();
       }, 50);
+    }
+
+    function saveApiModal() {
+      // 키는 추가/삭제 시 이미 저장되므로 팝업만 닫고 확인 메시지를 보여 줌
+      closeApiModal();
+      showToast('API 키 설정이 저장되었습니다.');
     }
 
     function closeApiModal() {
