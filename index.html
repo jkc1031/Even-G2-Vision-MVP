@@ -1,10 +1,10 @@
-<!-- Even G2 Lens - Version 1.0.12 -->
+<!-- Even G2 Lens - Version 1.0.13 -->
 <!DOCTYPE html>
 <html lang="ko" data-immersive-translate-page-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Even G2 Lens v1.0.12</title>
+  <title>Even G2 Lens v1.0.13</title>
   <!-- 배포용 ZIP 파일 생성 라이브러리 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
   <style>
@@ -443,7 +443,7 @@
   <div class="app-header">
     <div class="title-group">
       <span class="app-title">Even G2 Lens</span>
-      <span class="version-badge" id="versionBadge">v1.0.12</span>
+      <span class="version-badge" id="versionBadge">v1.0.13</span>
     </div>
     <div style="display:flex; align-items:center; gap:8px;">
       <button type="button" id="btnOpenApiKey" onclick="openApiModal()" title="API 키 설정 열기" style="font-size:12px; font-weight:600; padding:4px 10px; border-radius:8px; background:rgba(4,120,87,0.8); color:#fff; border:1px solid rgba(16,185,129,0.6); cursor:pointer;">⚙ API<span id="headerKeyCount" style="font-family:monospace; font-weight:400; opacity:0.85;"></span></button>
@@ -458,14 +458,14 @@
   <!-- 배포용 ZIP 패키지 카드 -->
   <div class="zip-card" id="zipCard">
     <div class="zip-card-header">
-      <span>📦 배포 패키지 (v1.0.12)</span>
+      <span>📦 배포 패키지 (v1.0.13)</span>
       <button onclick="toggleZipCard()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:15px;">✕</button>
     </div>
     <div class="zip-card-desc">
       GitHub Pages 또는 EvenHub(.ehpk) 배포용 <b>index.html + app.json</b> 패키지입니다. 미리보기 창에서 ZIP 다운로드가 차단되면 아래 복사 버튼을 이용하세요.
     </div>
     <div class="zip-card-actions">
-      <button class="btn-zip-download" onclick="downloadDeployZip()">⬇️ even-g2-lens-v1.0.12.zip 다운로드</button>
+      <button class="btn-zip-download" onclick="downloadDeployZip()">⬇️ even-g2-lens-v1.0.13.zip 다운로드</button>
       <button class="btn-zip-copy" onclick="copyManifestJson()">📋 app.json 복사</button>
       <button class="btn-zip-copy" onclick="copyCleanHtml()">📋 index.html 복사</button>
     </div>
@@ -501,14 +501,23 @@
   <!-- 2. G2 안경 HUD 미리보기 -->
   <div class="hud-wrapper">
     <div class="hud-header">
-      <span>EVEN G2 HUD DISPLAY (v1.0.12)</span>
+      <span>EVEN G2 HUD DISPLAY (v1.0.13)</span>
       <span id="hudStateTag">READY</span>
     </div>
     <div class="hud-screen" id="hudScreen">아래 [사진 찍기 / 선택]을 눌러 촬영하세요.</div>
   </div>
 
   <!-- 상태 로그 -->
-  <div class="log-box" id="statusLog">상태: v1.0.12 배포용 ZIP 파일 생성 중...</div>
+  <div class="log-box" id="statusLog">상태: v1.0.13 배포용 ZIP 파일 생성 중...</div>
+  <div style="margin-top:10px; border:1px solid #cbd5e1; border-radius:10px; padding:8px; background:#f8fafc; color:#0f172a;">
+    <div style="font-size:12px; font-weight:700; margin-bottom:4px;">🔍 진단 로그 (사진 촬영 단계 기록)</div>
+    <div id="diagEvenLine" style="font-size:11px; color:#475569; margin-bottom:6px;">이븐 SDK: 확인 중...</div>
+    <pre id="diagLog" style="margin:0; max-height:180px; overflow:auto; white-space:pre-wrap; word-break:break-all; font-size:11px; line-height:1.4; background:#fff; border-radius:8px; padding:6px;">(기록 없음)</pre>
+    <div style="display:flex; gap:6px; margin-top:6px;">
+      <button type="button" onclick="diagCopy()" style="flex:1; font-size:12px; padding:6px; border-radius:8px; border:1px solid #94a3b8; background:#fff; color:#0f172a;">📋 복사</button>
+      <button type="button" onclick="diagClear()" style="flex:1; font-size:12px; padding:6px; border-radius:8px; border:1px solid #94a3b8; background:#fff; color:#0f172a;">🗑 지우기</button>
+    </div>
+  </div>
 
   <!-- 3. 카메라 뷰파인더 / 찍힌 사진 프리뷰 -->
   <div class="camera-card">
@@ -558,7 +567,7 @@
     // ==========================================
     // 앱 버전 정보 (ZIP 파일명 및 app.json과 자동 동기화)
     // ==========================================
-    const APP_VERSION = '1.0.12';
+    const APP_VERSION = '1.0.13';
     const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
     // ==========================================
@@ -585,6 +594,7 @@
     // ==========================================
     window.addEventListener('DOMContentLoaded', () => {
       document.getElementById('versionBadge').textContent = `v${APP_VERSION}`;
+      diagInit();
       renderApiKeyList();
 
       const savedModel = localStorage.getItem('gemini_model') || DEFAULT_MODEL;
@@ -641,8 +651,111 @@
       }
     });
 
+    // ==========================================
+    // [진단 로그] 촬영 단계별 기록 (화면 패널 + sessionStorage, 새로고침 후에도 유지)
+    // ==========================================
+    const DIAG_STORAGE_KEY = 'even_g2_diag';
+    const DIAG_MAX_LINES = 40;
+    let diagEntries = [];
+
+    function diagNow() {
+      const d = new Date();
+      const p = (n) => String(n).padStart(2, '0');
+      return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    }
+
+    function diagRender() {
+      const el = document.getElementById('diagLog');
+      if (!el) return;
+      el.textContent = diagEntries.length ? diagEntries.join('\n') : '(기록 없음)';
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function diagSave() {
+      try { sessionStorage.setItem(DIAG_STORAGE_KEY, JSON.stringify(diagEntries)); } catch (e) { /* 무시 */ }
+    }
+
+    function diagLog(stage, detail = '') {
+      const line = `[${diagNow()}] ${stage}${detail ? ' · ' + detail : ''}`;
+      diagEntries.push(line);
+      if (diagEntries.length > DIAG_MAX_LINES) diagEntries = diagEntries.slice(-DIAG_MAX_LINES);
+      diagSave();
+      diagRender();
+      console.log('[DIAG] ' + line);
+    }
+
+    function diagInit() {
+      let hadPrev = false;
+      let lastBefore = '';
+      try {
+        const prev = JSON.parse(sessionStorage.getItem(DIAG_STORAGE_KEY) || '[]');
+        if (Array.isArray(prev) && prev.length > 0) {
+          diagEntries = prev.slice(-DIAG_MAX_LINES);
+          hadPrev = true;
+          lastBefore = diagEntries[diagEntries.length - 1];
+        }
+      } catch (e) { diagEntries = []; }
+
+      const evenOk = Boolean(window.EvenSDK);
+      const evenLineEl = document.getElementById('diagEvenLine');
+      if (evenLineEl) evenLineEl.textContent = '이븐 SDK: ' + (evenOk ? '연결됨' : '없음 (SDK 미로드 상태라 안경 화면 출력 불가)');
+
+      diagLog('페이지 시작', `v${APP_VERSION}`);
+      diagLog('이븐 SDK 확인', evenOk ? '있음' : '없음');
+      if (hadPrev) diagLog('새로고침 감지', '직전 마지막 기록: ' + lastBefore);
+      try {
+        const pendingPick = sessionStorage.getItem('even_g2_picker_pending');
+        if (pendingPick) diagLog('카메라 복귀 대기 기록 있음', pendingPick);
+        if (sessionStorage.getItem('even_g2_last_photo')) diagLog('이전 사진 데이터 존재', '복구 대상');
+      } catch (e) { /* 무시 */ }
+
+      window.addEventListener('pagehide', () => {
+        diagLog('페이지 숨김/새로고침 신호', pendingPickerMode ? '카메라 대기 중: ' + pendingPickerMode : '대기 없음');
+      });
+      document.addEventListener('visibilitychange', () => {
+        diagLog(document.visibilityState === 'visible' ? '화면 복귀(visible)' : '화면 이탈(hidden)',
+          pendingPickerMode ? '대기 중: ' + pendingPickerMode : '대기 없음');
+      });
+      window.addEventListener('error', (e) => {
+        diagLog('오류(error)', String((e && e.message) || (e && e.error) || ''));
+      });
+      window.addEventListener('unhandledrejection', (e) => {
+        const r = e && e.reason;
+        diagLog('오류(Promise)', String((r && r.message) || r));
+      });
+    }
+
+    function diagCopy() {
+      const text = diagEntries.length ? diagEntries.join('\n') : '(기록 없음)';
+      const fallbackCopy = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        ta.remove();
+        showToast(ok ? '진단 로그를 복사했습니다.' : '복사 실패. 패널 글을 길게 눌러 직접 복사해 주세요.', ok ? 'info' : 'warn');
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(
+          () => showToast('진단 로그를 복사했습니다.', 'info'),
+          fallbackCopy
+        );
+      } else {
+        fallbackCopy();
+      }
+    }
+
+    function diagClear() {
+      diagEntries = [];
+      diagSave();
+      diagRender();
+    }
+
     function onPickerOpened(modeName) {
       pendingPickerMode = modeName;
+      diagLog('1. 버튼 눌림', modeName);
       try { sessionStorage.setItem('even_g2_picker_pending', modeName); } catch (e) { /* 무시 */ }
       logStatus(`${modeName} 실행 중... 사진을 선택하거나 촬영하세요.`);
     }
@@ -1191,6 +1304,7 @@
       }
 
       const file = inputEl.files && inputEl.files[0];
+      diagLog('2. 입력창 결과 도착', file ? `${file.name || '이름없음'} · ${(file.size / 1024 / 1024).toFixed(2)}MB · ${file.type || '형식없음'}` : '파일 없음(취소 또는 반환 실패)');
       if (!file) {
         // 카메라에서 파일이 전달되지 않은 경우 (취소 또는 반환 실패)
         logStatus('사진이 전달되지 않았습니다. 다시 촬영하거나 앨범에서 선택해 주세요.');
@@ -1217,6 +1331,7 @@
       };
 
       const failWithMessage = (reason) => {
+        diagLog('실패', reason);
         finishProcessing();
         modeBadgeEl.textContent = '⚠️ 사진 처리 실패';
         logStatus(`오류: ${reason} (${debugInfo})`);
@@ -1225,12 +1340,13 @@
       };
 
       const loadWithFileReader = () => {
+        diagLog('3-b. 대체 방식(FileReader) 시도');
         const reader = new FileReader();
         reader.onload = (e) => {
           const img = new Image();
           img.onload = () => {
             try {
-              compressAndStoreImage(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
+              diagLog('3. 디코딩 성공', `${img.naturalWidth || img.width}x${img.naturalHeight || img.height}`); compressAndStoreImage(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
               finishProcessing();
             } catch (err) {
               failWithMessage(`압축 오류 ${err.message}`);
@@ -1250,7 +1366,7 @@
 
         img.onload = () => {
           try {
-            compressAndStoreImage(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
+            diagLog('3. 디코딩 성공', `${img.naturalWidth || img.width}x${img.naturalHeight || img.height}`); compressAndStoreImage(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
             finishProcessing();
           } catch (err) {
             failWithMessage(`압축 오류 ${err.message}`);
@@ -1296,10 +1412,12 @@
       ctx.drawImage(sourceEl, 0, 0, targetW, targetH);
 
       const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+      diagLog('4. 압축 완료', `${targetW}x${targetH} · ${Math.round(dataUrl.length / 1024)}KB`);
       currentImageBase64 = dataUrl.split(',')[1];
 
       try {
         sessionStorage.setItem('even_g2_last_photo', dataUrl);
+        diagLog('5. 보관 완료', '화면 및 sessionStorage 저장');
       } catch (e) {
         console.warn('sessionStorage 용량 제한:', e);
       }
