@@ -2,7 +2,7 @@
   "name": "Even G2 Lens",
   "package_id": "com.jkc1031.eveng2lens",
   "edition": "202601",
-  "version": "1.0.37",
+  "version": "1.0.35",
   "min_app_version": "2.0.0",
   "min_sdk_version": "0.0.12",
   "description": "Even Realities G2 스마트 글래스용 AI 자동 비전 요약 및 음성 질문 앱",
