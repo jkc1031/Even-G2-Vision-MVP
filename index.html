@@ -1,10 +1,10 @@
-<!-- Even G2 Lens - Version 1.0.21 -->
+<!-- Even G2 Lens - Version 1.0.22 -->
 <!DOCTYPE html>
 <html lang="ko" data-immersive-translate-page-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Even G2 Lens v1.0.21</title>
+  <title>Even G2 Lens v1.0.22</title>
   <!-- 배포용 ZIP 파일 생성 라이브러리 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
   <script type="module">
@@ -473,7 +473,7 @@
   <div class="app-header">
     <div class="title-group">
       <span class="app-title">Even G2 Lens</span>
-      <span class="version-badge" id="versionBadge">v1.0.21</span>
+      <span class="version-badge" id="versionBadge">v1.0.22</span>
     </div>
     <div style="display:flex; align-items:center; gap:8px;">
       <button type="button" id="btnOpenApiKey" onclick="openApiModal()" title="API 키 설정 열기" style="font-size:12px; font-weight:600; padding:4px 10px; border-radius:8px; background:rgba(4,120,87,0.8); color:#fff; border:1px solid rgba(16,185,129,0.6); cursor:pointer;">⚙ API<span id="headerKeyCount" style="font-family:monospace; font-weight:400; opacity:0.85;"></span></button>
@@ -488,14 +488,14 @@
   <!-- 배포용 ZIP 패키지 카드 -->
   <div class="zip-card" id="zipCard">
     <div class="zip-card-header">
-      <span>📦 배포 패키지 (v1.0.21)</span>
+      <span>📦 배포 패키지 (v1.0.22)</span>
       <button onclick="toggleZipCard()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:15px;">✕</button>
     </div>
     <div class="zip-card-desc">
       GitHub Pages 또는 EvenHub(.ehpk) 배포용 <b>index.html + app.json</b> 패키지입니다. 미리보기 창에서 ZIP 다운로드가 차단되면 아래 복사 버튼을 이용하세요.
     </div>
     <div class="zip-card-actions">
-      <button class="btn-zip-download" onclick="downloadDeployZip()">⬇️ even-g2-lens-v1.0.21.zip 다운로드</button>
+      <button class="btn-zip-download" onclick="downloadDeployZip()">⬇️ even-g2-lens-v1.0.22.zip 다운로드</button>
       <button class="btn-zip-copy" onclick="copyManifestJson()">📋 app.json 복사</button>
       <button class="btn-zip-copy" onclick="copyCleanHtml()">📋 index.html 복사</button>
     </div>
@@ -536,14 +536,14 @@
   <!-- 2. G2 안경 HUD 미리보기 -->
   <div class="hud-wrapper">
     <div class="hud-header">
-      <span>EVEN G2 HUD DISPLAY (v1.0.21)</span>
+      <span>EVEN G2 HUD DISPLAY (v1.0.22)</span>
       <span id="hudStateTag">READY</span>
     </div>
     <div class="hud-screen" id="hudScreen">아래 [폰 카메라로 찍기]를 눌러 촬영하세요.</div>
   </div>
 
   <!-- 상태 로그 -->
-  <div class="log-box" id="statusLog">상태: v1.0.21 배포용 ZIP 파일 생성 중...</div>
+  <div class="log-box" id="statusLog">상태: v1.0.22 배포용 ZIP 파일 생성 중...</div>
   <!-- 3. 카메라 뷰파인더 / 찍힌 사진 프리뷰 -->
   <div class="camera-card">
     <div class="viewport">
@@ -588,13 +588,20 @@
     // ==========================================
     // 앱 버전 정보 (ZIP 파일명 및 app.json과 자동 동기화)
     // ==========================================
-    const APP_VERSION = '1.0.21';
+    const APP_VERSION = '1.0.22';
     const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
     // ==========================================
     // 전역 상태 변수
     // ==========================================
     let currentImageBase64 = null; // 1024px JPEG 0.7로 압축된 이미지 데이터
+    // R1 링 꾹 누르기(PTT) 추가 질문 상태
+    let pttActive = false;      // 링을 누르고 있는 동안 true
+    let pttReleasing = false;   // 손을 뗀 뒤 마감 대기 중
+    let pttTranscript = '';     // 누르는 동안 인식된 텍스트
+    let pttLastEndAt = 0;       // 마지막 PTT 종료 시각 (직후 탭 무시용)
+    let pttStream = null, pttAudioCtx = null, pttAnalyser = null, pttMeterRaf = 0;
+    let pttLastPushAt = 0, pttLastLabel = '';
     let cameraStream = null;       // WebRTC 라이브 카메라 스트림
     let appState = 'IDLE';         // IDLE | CAMERA_LIVE | IMAGE_READY | LISTENING | ANALYZING
     let recognition = null;        // Web Speech API 인스턴스
@@ -799,6 +806,12 @@
       try {
         evenBridge = await sdk.waitForEvenAppBridge();
         diagLog('이븐 브리지 연결', '성공');
+        if (typeof evenBridge.onEvenHubEvent === 'function') {
+          evenBridge.onEvenHubEvent((ev) => {
+            try { handleR1SysEventForPtt(ev); } catch (e) { diagLog('R1 이벤트 오류', e && e.message ? e.message : String(e)); }
+          });
+          diagLog('R1 롱프레스 구독', '완료');
+        }
         const res = await evenBridge.createStartUpPageContainer(makeLensStartupPayload('Even G2 Lens'));
         diagLog('안경 시작 화면 요청', 'result ' + JSON.stringify(res));
         logBridgeProbe();
@@ -1323,9 +1336,157 @@
 
     function bindEvenHubBridge() {
       window.addEventListener('evenhub:ring', (e) => {
-        if (e.detail?.action === 'tap') onR1RingSingleClick();
-        if (e.detail?.action === 'double_tap') onR1RingDoubleClick();
+        const action = e.detail?.action;
+        if (action === 'long_press_start' || action === 'press_start' || action === 'hold') {
+          diagLog('R1 롱프레스 시작', String(action));
+          r1PttStart();
+          return;
+        }
+        if (action === 'long_press_release' || action === 'press_release' || action === 'release') {
+          diagLog('R1 롱프레스 해제', String(action));
+          r1PttRelease();
+          return;
+        }
+        // 누르는 중이거나 손을 뗀 직후의 탭은 무시 (롱프레스가 싱글탭으로 오인되지 않게)
+        if (action === 'tap' || action === 'double_tap') {
+          if (pttActive || Date.now() - pttLastEndAt < 600) {
+            diagLog('R1 탭 무시', 'PTT 중이거나 직후');
+            return;
+          }
+        }
+        if (action === 'tap') onR1RingSingleClick();
+        if (action === 'double_tap') onR1RingDoubleClick();
       });
+    }
+
+    // SDK sysEvent 롱프레스 처리 (9 = 누름 시작, 10 = 손 뗌). 탭은 기존 evenhub:ring 경로 유지
+    function handleR1SysEventForPtt(ev) {
+      const sys = ev && ev.sysEvent;
+      if (!sys || sys.eventType === undefined || sys.eventType === null) return;
+      const L = (window.EvenSDK && window.EvenSDK.OsEventTypeList) || {};
+      const t = Number(sys.eventType);
+      const isStart = (L.LONG_PRESS_START !== undefined) ? t === Number(L.LONG_PRESS_START) : t === 9;
+      const isRelease = (L.LONG_PRESS_RELEASE !== undefined) ? t === Number(L.LONG_PRESS_RELEASE) : t === 10;
+      if (isStart) { diagLog('R1 롱프레스 시작', 'sysEvent ' + t); r1PttStart(); }
+      else if (isRelease) { diagLog('R1 롱프레스 해제', 'sysEvent ' + t); r1PttRelease(); }
+    }
+
+    // 링을 누르는 동안: 사진이 있을 때만 음성 녹음 시작
+    function r1PttStart() {
+      if (pttActive) return;
+      if (!currentImageBase64) {
+        logStatus('먼저 상단 파란색 버튼으로 사진을 촬영해주세요.');
+        sendToG2HUD('먼저 사진을 촬영해주세요.', 'NO IMAGE');
+        return;
+      }
+      if (appState !== 'IMAGE_READY') {
+        logStatus('지금은 질문을 받을 수 없어요. 답변이 끝난 뒤 다시 눌러주세요.');
+        return;
+      }
+      if (!recognition) {
+        logStatus('음성 인식 미지원 환경입니다. 아래 입력창에 질문을 적어주세요.');
+        return;
+      }
+      pttActive = true;
+      pttReleasing = false;
+      pttTranscript = '';
+      ringBtnEl.textContent = '🔴 추가 질문중...';
+      startPttMeter();
+      try {
+        recognition.start();
+      } catch (e) {
+        console.warn(e);
+        pttActive = false;
+        stopPttMeter();
+      }
+    }
+
+    // 말할 때 마이크 입력 강도(||||.....)를 측정 (translate 앱과 같은 RMS 방식)
+    async function startPttMeter() {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+        pttStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (!pttActive) { stopPttMeter(); return; }
+        pttAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = pttAudioCtx.createMediaStreamSource(pttStream);
+        pttAnalyser = pttAudioCtx.createAnalyser();
+        pttAnalyser.fftSize = 1024;
+        src.connect(pttAnalyser);
+        const buf = new Float32Array(pttAnalyser.fftSize);
+        const tick = () => {
+          if (!pttAnalyser) return;
+          pttAnalyser.getFloatTimeDomainData(buf);
+          let sum = 0;
+          for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+          updatePttMeter(Math.sqrt(sum / buf.length));
+          pttMeterRaf = requestAnimationFrame(tick);
+        };
+        tick();
+      } catch (e) {
+        diagLog('PTT 입력 강도 표시 불가', e && e.message ? e.message : String(e));
+      }
+    }
+
+    function stopPttMeter() {
+      if (pttMeterRaf) cancelAnimationFrame(pttMeterRaf);
+      pttMeterRaf = 0;
+      if (pttStream) pttStream.getTracks().forEach((t) => t.stop());
+      pttStream = null;
+      if (pttAudioCtx) pttAudioCtx.close().catch(() => {});
+      pttAudioCtx = null;
+      pttAnalyser = null;
+    }
+
+    // 웹 링 버튼/HUD는 매 프레임, 안경은 0.7초마다 갱신 (안경 전송 과부하 방지)
+    function updatePttMeter(rms) {
+      const n = Math.min(10, Math.round(rms * 80));
+      const bar = '|'.repeat(n) + '.'.repeat(10 - n);
+      const label = `추가 질문중... ${bar}`;
+      if (label !== pttLastLabel) {
+        pttLastLabel = label;
+        ringBtnEl.textContent = '🔴 ' + label;
+        hudScreenEl.textContent = `추가 질문중...\n${bar}\n(손을 떼면 전송)`;
+      }
+      const now = Date.now();
+      if (now - pttLastPushAt > 700) {
+        pttLastPushAt = now;
+        pushTextToGlasses(`추가 질문중...\n${bar}\n(손을 떼면 전송)`);
+      }
+    }
+
+    // 손을 뗐을 때: 녹음을 멈추고 결과를 받아 질문 전송
+    function r1PttRelease() {
+      if (!pttActive || pttReleasing) return;
+      pttReleasing = true;
+      pttLastEndAt = Date.now();
+      stopPttMeter();
+      ringBtnEl.textContent = '⏳ 질문 정리 중...';
+      try {
+        if (recognition) recognition.stop();
+      } catch (e) {
+        console.warn(e);
+      }
+      // 안전장치: onend가 2초 안에 오지 않으면 강제로 마감
+      setTimeout(() => { if (pttActive) finishR1Ptt(); }, 2000);
+    }
+
+    // 인식 결과를 정리해서 AI 질문으로 보내거나, 아무 말도 없으면 사진 대기 상태로 복귀
+    function finishR1Ptt() {
+      if (!pttActive) return;
+      pttActive = false;
+      pttReleasing = false;
+      pttLastEndAt = Date.now();
+      stopPttMeter();
+      const q = pttTranscript.trim();
+      pttTranscript = '';
+      if (!q) {
+        resetToImageReady();
+        sendToG2HUD('소리가 들리지 않았어요.\n링을 누른 채 말하고 손을 떼주세요.', 'NO VOICE');
+        logStatus('추가 질문 음성이 없어서 전송하지 않았습니다.');
+        return;
+      }
+      logStatus(`인식된 추가 질문: "${q}"`);
+      analyzeImageWithQuestion(q);
     }
 
     function onR1RingSingleClick() {
@@ -1724,19 +1885,25 @@
       recognition.onstart = () => {
         appState = 'LISTENING';
         ringBtnEl.classList.add('listening');
-        ringBtnEl.textContent = '🔴 듣고 있습니다... 말씀하세요';
-        sendToG2HUD('듣고 있습니다...\n사진에 대해 질문하세요.', 'MIC ON');
+        ringBtnEl.textContent = pttActive ? '🔴 추가 질문중... 말씀하세요' : '🔴 듣고 있습니다... 말씀하세요';
+        sendToG2HUD(pttActive ? '추가 질문중...\n(손을 떼면 전송)' : '듣고 있습니다...\n사진에 대해 질문하세요.', pttActive ? 'ASK MORE' : 'MIC ON');
         logStatus('음성 인식 중...');
       };
 
       recognition.onresult = (event) => {
         const transcript = event.results[0][0].transcript;
+        if (pttActive) {
+          pttTranscript += (pttTranscript ? ' ' : '') + transcript;
+          logStatus(`추가 질문 인식: "${transcript}"`);
+          return;
+        }
         logStatus(`인식된 질문: "${transcript}"`);
         analyzeImageWithQuestion(transcript);
       };
 
       recognition.onerror = (event) => {
         console.error('음성 인식 오류:', event.error);
+        if (pttActive) { pttActive = false; pttReleasing = false; pttTranscript = ''; }
         resetToImageReady();
         sendToG2HUD('음성 인식 실패.\n아래 텍스트 칸에 질문해주세요.', 'ERROR');
         logStatus(`음성 인식 실패 (${event.error}) - 텍스트 질문창을 이용하세요.`);
@@ -1744,6 +1911,7 @@
 
       recognition.onend = () => {
         ringBtnEl.classList.remove('listening');
+        if (pttActive) { finishR1Ptt(); return; }
         if (appState === 'LISTENING') {
           resetToImageReady();
         }
@@ -1786,7 +1954,7 @@
       modeBadgeEl.textContent = '✅ 사진 보관됨 (질문 가능)';
       modeBadgeEl.classList.add('ready');
       ringBtnEl.classList.remove('listening');
-      ringBtnEl.textContent = '🎙️ R1 링 1클릭 (추가 질문하기)';
+      ringBtnEl.textContent = '🎙️ R1 링 꾹 누르고 추가 질문';
     }
 
     // ==========================================
