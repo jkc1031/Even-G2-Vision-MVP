@@ -1,10 +1,10 @@
-<!-- Even G2 Lens - Version 1.0.36 -->
+<!-- Even G2 Lens - Version 1.0.37 -->
 <!DOCTYPE html>
 <html lang="ko" data-immersive-translate-page-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Even G2 Lens v1.0.36</title>
+  <title>Even G2 Lens v1.0.37</title>
   <!-- 배포용 ZIP 파일 생성 라이브러리 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
   <script type="module">
@@ -478,7 +478,7 @@
   <div class="app-header">
     <div class="title-group">
       <span class="app-title">Even G2 Lens</span>
-      <span class="version-badge" id="versionBadge">v1.0.36</span>
+      <span class="version-badge" id="versionBadge">v1.0.37</span>
     </div>
     <div style="display:flex; align-items:center; gap:8px;">
       <button type="button" id="btnOpenApiKey" onclick="openApiModal()" title="API 키 설정 열기" style="font-size:12px; font-weight:600; padding:4px 10px; border-radius:8px; background:rgba(4,120,87,0.8); color:#fff; border:1px solid rgba(16,185,129,0.6); cursor:pointer;">⚙ API<span id="headerKeyCount" style="font-family:monospace; font-weight:400; opacity:0.85;"></span></button>
@@ -493,14 +493,14 @@
   <!-- 배포용 ZIP 패키지 카드 -->
   <div class="zip-card" id="zipCard">
     <div class="zip-card-header">
-      <span>📦 배포 패키지 (v1.0.36)</span>
+      <span>📦 배포 패키지 (v1.0.37)</span>
       <button onclick="toggleZipCard()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:15px;">✕</button>
     </div>
     <div class="zip-card-desc">
       GitHub Pages 또는 EvenHub(.ehpk) 배포용 <b>index.html + app.json</b> 패키지입니다. 미리보기 창에서 ZIP 다운로드가 차단되면 아래 복사 버튼을 이용하세요.
     </div>
     <div class="zip-card-actions">
-      <button class="btn-zip-download" onclick="downloadDeployZip()">⬇️ even-g2-lens-v1.0.36.zip 다운로드</button>
+      <button class="btn-zip-download" onclick="downloadDeployZip()">⬇️ even-g2-lens-v1.0.37.zip 다운로드</button>
       <button class="btn-zip-copy" onclick="copyManifestJson()">📋 app.json 복사</button>
       <button class="btn-zip-copy" onclick="copyCleanHtml()">📋 index.html 복사</button>
     </div>
@@ -541,14 +541,14 @@
   <!-- 2. G2 안경 HUD 미리보기 -->
   <div class="hud-wrapper">
     <div class="hud-header">
-      <span>EVEN G2 HUD DISPLAY (v1.0.36)</span>
+      <span>EVEN G2 HUD DISPLAY (v1.0.37)</span>
       <span id="hudStateTag">READY</span>
     </div>
     <div class="hud-screen" id="hudScreen">아래 [웹 카메라로 바로 찍기]를 눌러 촬영하세요.</div>
   </div>
 
   <!-- 상태 로그 -->
-  <div class="log-box" id="statusLog">상태: v1.0.36 배포용 ZIP 파일 생성 중...</div>
+  <div class="log-box" id="statusLog">상태: v1.0.37 배포용 ZIP 파일 생성 중...</div>
   <!-- 3. 카메라 뷰파인더 / 찍힌 사진 프리뷰 -->
   <div class="camera-card">
     <div class="viewport">
@@ -563,10 +563,13 @@
 
   <!-- 4. 조작 버튼 -->
   <div class="controls">
-    <!-- 앨범 선택은 Even SDK를 사용하고, 카메라는 WebRTC 직접 촬영만 사용 -->
+    <!-- 앨범 선택 및 기본 카메라는 Even SDK를 사용 -->
     <div class="sdk-btn-row" style="display:flex;gap:8px;margin-bottom:8px;">
       <button class="btn-secondary" style="flex:1;" onclick="startSdkCapture('album')">🖼️ 앨범에서 고르기</button>
+      <button class="btn-secondary" style="flex:1;" onclick="startSdkCapture('camera')">📷 기본 카메라로 촬영</button>
     </div>
+    <!-- HTML capture 방식 실험: 기존 Even SDK 카메라와 분리된 테스트 경로 -->
+    <button class="btn-secondary" id="btnDirectCameraTest" type="button" style="width:100%;margin-bottom:8px;" onclick="startDirectCameraCapture()">📸 카메라 직접 호출 테스트</button>
     <!-- 웹 카메라 바로 찍기: 네이티브 확인 화면 없이 미리보기에서 직접 촬영 -->
     <button class="btn-primary" id="btnLiveShot" style="width:100%;margin-bottom:8px;" onclick="onLiveShotClick()">🎥 웹 카메라로 바로 찍기</button>
 
@@ -589,13 +592,17 @@
 
   </div>
 
+  <!-- HTML capture 실험용 입력: Android WebView가 후면 카메라를 연결하는지 확인 -->
+  <input id="instantCameraInput" type="file" accept="image/*" capture="environment"
+         style="display:none;" onchange="handleNativeFile(event)" oncancel="handleDirectCameraCancel()">
+
   <canvas id="processCanvas" style="display:none"></canvas>
 
   <script>
     // ==========================================
     // 앱 버전 정보 (ZIP 파일명 및 app.json과 자동 동기화)
     // ==========================================
-    const APP_VERSION = '1.0.36';
+    const APP_VERSION = '1.0.37';
     const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
     // ==========================================
@@ -2216,8 +2223,73 @@
       return null;
     }
 
+    // 직접 카메라 호출 버튼 상태: 선택창 대기 또는 이미지 분석 중 중복 실행 방지
+    function refreshDirectCameraButton() {
+      const btn = document.getElementById('btnDirectCameraTest');
+      if (!btn) return;
+      const pickerPending = pendingPickerMode === 'direct-camera';
+      btn.disabled = pickerPending || isProcessingFile;
+      btn.textContent = pickerPending
+        ? '📷 카메라 실행 중...'
+        : (isProcessingFile ? '⏳ 사진 분석 중...' : '📸 카메라 직접 호출 테스트');
+    }
+
+    // 파일 선택/카메라 화면에서 취소한 경우 대기 상태를 해제한다.
+    function handleDirectCameraCancel() {
+      if (pendingPickerMode !== 'direct-camera') return;
+      pendingPickerMode = '';
+      try { sessionStorage.removeItem('even_g2_picker_pending'); } catch (e) { /* 무시 */ }
+      const inputEl = document.getElementById('instantCameraInput');
+      if (inputEl) { try { inputEl.value = ''; } catch (e) { /* 무시 */ } }
+      refreshDirectCameraButton();
+      diagLog('직접 카메라 취소', '사용자가 카메라 또는 파일 선택을 취소했습니다.');
+      logStatus('카메라 촬영이 취소되었습니다. 다시 촬영할 수 있습니다.');
+      showToast('촬영이 취소되었습니다.', 'info');
+    }
+
+    // HTML capture 방식 카메라 실험. 기존 Even SDK 카메라 호출과 별도 경로로 유지한다.
+        function startDirectCameraCapture() {
+      const inputEl = document.getElementById('instantCameraInput');
+      if (!inputEl) {
+        diagLog('직접 카메라 호출 실패', 'instantCameraInput 요소 없음');
+        logStatus('카메라 테스트 입력창을 찾지 못했습니다.');
+        sendToG2HUD('카메라 테스트를\n시작할 수 없어요.', 'ERROR');
+        return;
+      }
+      if (isProcessingFile) {
+        logStatus('이전 사진을 처리 중입니다. 완료 후 다시 시도해 주세요.');
+        return;
+      }
+      if (pendingPickerMode === 'direct-camera') {
+        logStatus('카메라 선택창이 이미 열려 있습니다. 촬영 또는 취소를 완료해 주세요.');
+        return;
+      }
+      try { inputEl.value = ''; } catch (e) { /* 일부 WebView에서 무시 */ }
+      pendingPickerMode = 'direct-camera';
+      try { sessionStorage.setItem('even_g2_picker_pending', '직접 카메라'); } catch (e) { /* 무시 */ }
+      refreshDirectCameraButton();
+      diagLog('직접 카메라 호출', 'input[type=file] capture=environment');
+      logStatus('후면 카메라 호출을 요청했습니다. 촬영 결과가 반환되면 자동 분석합니다.');
+      sendToG2HUD('카메라를 여는 중...\n촬영 후 자동 분석합니다.', 'CAMERA TEST');
+      try {
+        // click()은 사용자 버튼 클릭 흐름 안에서 동기적으로 실행해야 한다.
+        inputEl.click();
+      } catch (e) {
+        pendingPickerMode = '';
+        try { sessionStorage.removeItem('even_g2_picker_pending'); } catch (storageErr) { /* 무시 */ }
+        refreshDirectCameraButton();
+        diagLog('직접 카메라 호출 오류', e && e.message ? e.message : String(e));
+        logStatus('이 WebView에서 카메라 직접 호출을 시작하지 못했습니다.');
+        sendToG2HUD('카메라를 열 수 없어요.', 'ERROR');
+      }
+    }
+
     // 앨범 선택 호출: 취소(null)면 안내, SDK가 없으면 기존 입력창으로 자동 전환
     async function startSdkCapture(kind) {
+      if (isProcessingFile) {
+        logStatus('이전 사진을 분석 중입니다. 완료 후 다시 촬영하거나 앨범을 선택해 주세요.');
+        return;
+      }
       const methodName = kind === 'camera' ? 'captureImageFromCamera' : 'pickImageFromAlbum';
       const sdk = window.EvenSDK || {};
       const owner = [evenBridge, sdk].find(o => o && typeof o[methodName] === 'function');
@@ -2251,28 +2323,70 @@
       }
     }
 
-    function handleNativeFile(event) {
-      pendingPickerMode = '';
-      const inputEl = event.target;
+    // 카메라/앨범에서 받은 파일을 Image로 디코딩한다. ObjectURL 실패 시 FileReader로 재시도한다.
+    function decodeImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const loadFromDataUrl = () => {
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            const image = new Image();
+            image.onload = () => resolve(image);
+            image.onerror = () => reject(new Error('이미지를 디코딩할 수 없습니다(HEIC 등 미지원 형식일 수 있음).'));
+            image.src = event.target.result;
+          };
+          reader.onerror = () => reject(new Error('파일을 읽지 못했습니다.'));
+          reader.readAsDataURL(file);
+        };
 
-      // 중복 호출 방지: 처리 중이면 무시하되 사용자에게 알림
+        if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+          loadFromDataUrl();
+          return;
+        }
+
+        let objectUrl = '';
+        try {
+          objectUrl = URL.createObjectURL(file);
+          const image = new Image();
+          image.onload = () => {
+            URL.revokeObjectURL(objectUrl);
+            resolve(image);
+          };
+          image.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            loadFromDataUrl();
+          };
+          image.src = objectUrl;
+        } catch (error) {
+          if (objectUrl) URL.revokeObjectURL(objectUrl);
+          loadFromDataUrl();
+        }
+      });
+    }
+
+        async function handleNativeFile(event) {
+      pendingPickerMode = '';
+      try { sessionStorage.removeItem('even_g2_picker_pending'); } catch (e) { /* 무시 */ }
+      const inputEl = event && event.target ? event.target : null;
+      refreshDirectCameraButton();
+
       if (isProcessingFile) {
-        logStatus('이전 사진을 처리 중입니다. 잠시 후 다시 선택해 주세요.');
+        logStatus('이전 사진을 처리 중입니다. 완료 후 다시 촬영해 주세요.');
         return;
       }
 
-      const file = inputEl.files && inputEl.files[0];
+      const file = inputEl && inputEl.files ? inputEl.files[0] : null;
       diagLog('2. 입력창 결과 도착', file ? `${file.name || '이름없음'} · ${(file.size / 1024 / 1024).toFixed(2)}MB · ${file.type || '형식없음'}` : '파일 없음(취소 또는 반환 실패)');
       if (!file) {
-        // 카메라에서 파일이 전달되지 않은 경우 (취소 또는 반환 실패)
-        logStatus('사진이 전달되지 않았습니다. 다시 촬영하거나 앨범에서 선택해 주세요.');
+        logStatus('사진이 전달되지 않았습니다. 카메라 촬영을 다시 시도하거나 앨범에서 선택해 주세요.');
         showToast('사진이 전달되지 않았습니다. 다시 시도해 주세요.', 'warn');
-        sendToG2HUD('사진이 안 왔어요.\n앨범에서 다시 골라 주세요.', 'RETRY');
+        sendToG2HUD('사진이 전달되지 않았어요.\n다시 촬영해 주세요.', 'RETRY');
+        if (inputEl && 'value' in inputEl) { try { inputEl.value = ''; } catch (e) { /* 무시 */ } }
+        refreshDirectCameraButton();
         return;
       }
 
       isProcessingFile = true;
-      try { sessionStorage.removeItem('even_g2_picker_pending'); } catch (e) { /* 무시 */ }
+      refreshDirectCameraButton();
       const sizeMB = (file.size / 1024 / 1024).toFixed(2);
       const fileType = file.type || '(형식 정보 없음)';
       const debugInfo = `[사진 수신] ${sizeMB}MB, ${fileType}`;
@@ -2280,71 +2394,33 @@
       if (file.size > 6 * 1024 * 1024) {
         logStatus(`${debugInfo} → 대용량 사진입니다. 변환에 몇 초 걸릴 수 있습니다.`);
       }
-      showToast(`사진 수신 완료 (${sizeMB}MB). 변환 중...`, 'info');
+      showToast(`사진 수신 완료 (${sizeMB}MB). Gemini 분석을 준비합니다...`, 'info');
       const savedName = autoSaveOriginalPhoto(file);
-      if (savedName) logStatus(`${debugInfo} → 자동 저장 시도: ${savedName} (다운로드 폴더 확인)`);
-      modeBadgeEl.textContent = '📥 사진 수신 · 변환 중';
-      sendToG2HUD('사진 불러오는 중...', 'LOADING');
+      if (savedName) logStatus(`${debugInfo} → 자동 저장 시도: ${savedName} (기기 다운로드 설정 확인)`);
+      modeBadgeEl.textContent = '📥 사진 수신 · 분석 준비 중';
+      sendToG2HUD('사진 불러오는 중...\n잠시만 기다려 주세요.', 'LOADING');
 
-      const finishProcessing = () => {
-        isProcessingFile = false;
-        try { inputEl.value = ''; } catch (e) { /* 일부 웹뷰에서 무시 */ }
-      };
-
-      const failWithMessage = (reason) => {
-        diagLog('실패', reason);
-        finishProcessing();
-        modeBadgeEl.textContent = '⚠️ 사진 처리 실패';
-        logStatus(`오류: ${reason} (${debugInfo})`);
-        showToast(`사진 처리 실패: ${reason}`, 'error');
-        sendToG2HUD('사진을 읽을 수 없습니다.\n다시 촬영해 주세요.', 'ERROR');
-      };
-
-      const loadWithFileReader = () => {
-        diagLog('3-b. 대체 방식(FileReader) 시도');
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onload = () => {
-            try {
-              diagLog('3. 디코딩 성공', `${img.naturalWidth || img.width}x${img.naturalHeight || img.height}`); compressAndStoreImage(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
-              finishProcessing();
-            } catch (err) {
-              failWithMessage(`압축 오류 ${err.message}`);
-            }
-          };
-          img.onerror = () => failWithMessage('이미지를 디코딩할 수 없습니다(HEIC 등 미지원 형식일 수 있음)');
-          img.src = e.target.result;
-        };
-        reader.onerror = () => failWithMessage('파일 읽기 실패');
-        reader.readAsDataURL(file);
-      };
-
-      // 1차 시도: ObjectURL 방식 -> 실패 시 2차 FileReader 폴백
       try {
-        const objectUrl = URL.createObjectURL(file);
-        const img = new Image();
-
-        img.onload = () => {
-          try {
-            diagLog('3. 디코딩 성공', `${img.naturalWidth || img.width}x${img.naturalHeight || img.height}`); compressAndStoreImage(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
-            finishProcessing();
-          } catch (err) {
-            failWithMessage(`압축 오류 ${err.message}`);
-          } finally {
-            URL.revokeObjectURL(objectUrl);
-          }
-        };
-
-        img.onerror = () => {
-          URL.revokeObjectURL(objectUrl);
-          logStatus(`${debugInfo} → 1차 디코딩 실패, 2차 방식으로 재시도...`);
-          loadWithFileReader();
-        };
-
-        img.src = objectUrl;
-      } catch (e) {
-        loadWithFileReader();
+        const image = await decodeImageFile(file);
+        const width = image.naturalWidth || image.width;
+        const height = image.naturalHeight || image.height;
+        if (!width || !height) throw new Error('이미지 크기를 확인할 수 없습니다.');
+        diagLog('3. 디코딩 성공', `${width}x${height}`);
+        logStatus(`${debugInfo} → 압축 후 Gemini 분석을 시작합니다.`);
+        await compressAndStoreImage(image, width, height);
+        diagLog('6. 자동 분석 파이프라인 종료', '이미지 전달 및 분석 함수 완료');
+      } catch (error) {
+        console.error('사진 처리 또는 자동 분석 연결 오류:', error);
+        const reason = error && error.message ? error.message : String(error);
+        diagLog('사진 처리 실패', reason);
+        modeBadgeEl.textContent = '⚠️ 사진 처리 실패';
+        logStatus(`사진 처리 실패: ${reason} (${debugInfo})`);
+        showToast(`사진 처리 실패: ${reason}`, 'error');
+        sendToG2HUD('사진을 분석하지 못했어요.\n다시 촬영해 주세요.', 'ERROR');
+      } finally {
+        isProcessingFile = false;
+        if (inputEl && 'value' in inputEl) { try { inputEl.value = ''; } catch (e) { /* 무시 */ } }
+        refreshDirectCameraButton();
       }
     }
 
