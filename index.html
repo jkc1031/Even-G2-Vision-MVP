@@ -1,10 +1,10 @@
-<!-- Even G2 Lens - Version 1.0.25 -->
+<!-- Even G2 Lens - Version 1.0.26 -->
 <!DOCTYPE html>
 <html lang="ko" data-immersive-translate-page-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Even G2 Lens v1.0.25</title>
+  <title>Even G2 Lens v1.0.26</title>
   <!-- 배포용 ZIP 파일 생성 라이브러리 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
   <script type="module">
@@ -473,7 +473,7 @@
   <div class="app-header">
     <div class="title-group">
       <span class="app-title">Even G2 Lens</span>
-      <span class="version-badge" id="versionBadge">v1.0.25</span>
+      <span class="version-badge" id="versionBadge">v1.0.26</span>
     </div>
     <div style="display:flex; align-items:center; gap:8px;">
       <button type="button" id="btnOpenApiKey" onclick="openApiModal()" title="API 키 설정 열기" style="font-size:12px; font-weight:600; padding:4px 10px; border-radius:8px; background:rgba(4,120,87,0.8); color:#fff; border:1px solid rgba(16,185,129,0.6); cursor:pointer;">⚙ API<span id="headerKeyCount" style="font-family:monospace; font-weight:400; opacity:0.85;"></span></button>
@@ -488,14 +488,14 @@
   <!-- 배포용 ZIP 패키지 카드 -->
   <div class="zip-card" id="zipCard">
     <div class="zip-card-header">
-      <span>📦 배포 패키지 (v1.0.25)</span>
+      <span>📦 배포 패키지 (v1.0.26)</span>
       <button onclick="toggleZipCard()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:15px;">✕</button>
     </div>
     <div class="zip-card-desc">
       GitHub Pages 또는 EvenHub(.ehpk) 배포용 <b>index.html + app.json</b> 패키지입니다. 미리보기 창에서 ZIP 다운로드가 차단되면 아래 복사 버튼을 이용하세요.
     </div>
     <div class="zip-card-actions">
-      <button class="btn-zip-download" onclick="downloadDeployZip()">⬇️ even-g2-lens-v1.0.25.zip 다운로드</button>
+      <button class="btn-zip-download" onclick="downloadDeployZip()">⬇️ even-g2-lens-v1.0.26.zip 다운로드</button>
       <button class="btn-zip-copy" onclick="copyManifestJson()">📋 app.json 복사</button>
       <button class="btn-zip-copy" onclick="copyCleanHtml()">📋 index.html 복사</button>
     </div>
@@ -536,14 +536,14 @@
   <!-- 2. G2 안경 HUD 미리보기 -->
   <div class="hud-wrapper">
     <div class="hud-header">
-      <span>EVEN G2 HUD DISPLAY (v1.0.25)</span>
+      <span>EVEN G2 HUD DISPLAY (v1.0.26)</span>
       <span id="hudStateTag">READY</span>
     </div>
     <div class="hud-screen" id="hudScreen">아래 [폰 카메라로 찍기]를 눌러 촬영하세요.</div>
   </div>
 
   <!-- 상태 로그 -->
-  <div class="log-box" id="statusLog">상태: v1.0.25 배포용 ZIP 파일 생성 중...</div>
+  <div class="log-box" id="statusLog">상태: v1.0.26 배포용 ZIP 파일 생성 중...</div>
   <!-- 3. 카메라 뷰파인더 / 찍힌 사진 프리뷰 -->
   <div class="camera-card">
     <div class="viewport">
@@ -576,6 +576,11 @@
       <button onclick="submitManualQuestion()">질문</button>
     </div>
 
+    <div class="summary-toggle-row" style="display:flex;align-items:center;justify-content:space-between;margin:8px 0;padding:8px 10px;background:#f3f4f6;border-radius:8px;">
+      <span style="font-size:14px;">📝 요약하기 (2번 탭 시 전체 요약 먼저 보기)</span>
+      <button id="summaryToggleBtn" class="btn-secondary" style="min-width:80px;" onclick="toggleSummaryMode()">OFF</button>
+    </div>
+
     <div class="sub-actions">
       <button class="btn-secondary" onclick="startLiveCamera()">
         🎥 라이브 뷰 켜기
@@ -589,7 +594,7 @@
     // ==========================================
     // 앱 버전 정보 (ZIP 파일명 및 app.json과 자동 동기화)
     // ==========================================
-    const APP_VERSION = '1.0.25';
+    const APP_VERSION = '1.0.26';
     const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
     // ==========================================
@@ -607,6 +612,11 @@
     let glassesMicOn = false;
     let pttPcmChunks = [];   // 링을 누른 동안 안경 마이크에서 받은 PCM (16kHz 16bit mono)
     let pttPcmBytes = 0;
+    let summaryMode = false;    // 요약하기 ON/OFF (2번 탭 뒤로가기 때 전체 요약 먼저 표시)
+    try { summaryMode = localStorage.getItem('g2_summary_mode') === 'on'; } catch (e) { /* 저장소 없음 */ }
+    let conversationLog = [];   // 현재 사진의 기록 [{q, a}] (첫 번째는 처음 요약)
+    let ringTapTimer = 0;       // 1번 탭 지연 타이머 (2번 탭과 구분하기 위함)
+    let lastDoubleAt = 0;       // 2번 탭 직후 중복 처리 방지
     let hudBaseText = '', hudBaseTag = 'READY'; // 마지막으로 보여준 답변/안내 글 (PTT 막대는 이 글 위에 겹쳐 표시)
     let cameraStream = null;       // WebRTC 라이브 카메라 스트림
     let appState = 'IDLE';         // IDLE | CAMERA_LIVE | IMAGE_READY | LISTENING | ANALYZING
@@ -1365,8 +1375,8 @@
             return;
           }
         }
-        if (action === 'tap') onR1RingSingleClick();
-        if (action === 'double_tap') onR1RingDoubleClick();
+        if (action === 'tap') handleRingTap();
+        if (action === 'double_tap') handleRingDouble();
       });
     }
 
@@ -1570,6 +1580,92 @@
       stopGlassesMic().then(() => finishR1Ptt());
     }
 
+    // 요약하기 토글
+    function renderSummaryToggle() {
+      const btn = document.getElementById('summaryToggleBtn');
+      if (!btn) return;
+      btn.textContent = summaryMode ? 'ON' : 'OFF';
+      btn.style.background = summaryMode ? '#16a34a' : '';
+      btn.style.color = summaryMode ? '#fff' : '';
+    }
+    function toggleSummaryMode() {
+      summaryMode = !summaryMode;
+      try { localStorage.setItem('g2_summary_mode', summaryMode ? 'on' : 'off'); } catch (e) { /* 저장 실패는 무시 */ }
+      renderSummaryToggle();
+      logStatus(`요약하기 ${summaryMode ? 'ON' : 'OFF'}: 2번 탭 시 ${summaryMode ? '전체 요약을 먼저 보여줍니다.' : '바로 새 사진 찍기 단계로 갑니다.'}`);
+    }
+    renderSummaryToggle();
+
+    // 1번 탭은 350ms 기다렸다가 실행한다. 바로 실행하면 2번 탭의 첫 탭이 음성 인식을 켜서 2번 탭이 무시되기 때문
+    function handleRingTap() {
+      if (Date.now() - lastDoubleAt < 700) return;
+      if (ringTapTimer) { clearTimeout(ringTapTimer); ringTapTimer = 0; handleRingDouble(); return; }
+      ringTapTimer = setTimeout(() => { ringTapTimer = 0; onR1RingSingleClick(); }, 350);
+    }
+    function handleRingDouble() {
+      if (ringTapTimer) { clearTimeout(ringTapTimer); ringTapTimer = 0; }
+      if (Date.now() - lastDoubleAt < 700) return;
+      lastDoubleAt = Date.now();
+      onR1RingDoubleClick();
+    }
+
+    // 전체 요약: 처음 요약 + 추가 질문/답변 기록을 한 번에 정리
+    async function summarizeConversation() {
+      const body = conversationLog.map((item, i) =>
+        (i === 0 ? '[처음 요약]' : `[질문 ${i}] ${item.q}`) + `\n[답변] ${item.a}`
+      ).join('\n\n');
+      const payload = {
+        systemInstruction: {
+          parts: [{ text: "아래는 한 장의 사진에 대한 처음 요약과 이어진 질문·답변 기록이다. 전체 내용을 한국어 순수 텍스트로 핵심만 요약하라. 볼드(**), 샵(#), 글머리 기호 같은 마크다운 기호 금지. 첫 줄은 사진의 정체, 그다음 줄부터 질문별 핵심을 한 줄씩 적어라. 총 8줄 이내, 한 줄은 짧게." }]
+        },
+        contents: [{ parts: [{ text: body }] }],
+        generationConfig: { temperature: 0.3, maxOutputTokens: 400 }
+      };
+      const { data } = await fetchWithKeyFailover(getActiveModel(), payload);
+      return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+    }
+
+    // 2번 탭 뒤로가기: 요약 ON이면 요약 화면을 먼저, 이미 요약 중이면 초기 단계로
+    async function goBackFromImage() {
+      if (appState === 'SUMMARY_VIEW') { goToInitialStage(); return; }
+      if (!summaryMode || conversationLog.length === 0) { goToInitialStage(); return; }
+
+      appState = 'SUMMARIZING';
+      ringBtnEl.textContent = '⏳ 전체 요약 정리 중...';
+      sendToG2HUD('지금까지의 질문과 답변을\n요약하고 있어요...', 'SUMMARY');
+      logStatus('전체 요약을 만드는 중입니다.');
+      try {
+        const text = await summarizeConversation();
+        appState = 'SUMMARY_VIEW';
+        sendToG2HUD(text || '요약을 만들지 못했어요.', 'SUMMARY');
+        ringBtnEl.textContent = '↩️ 2번 탭: 새 사진 찍기 / 꾹 누르기: 추가 질문';
+        logStatus('전체 요약입니다. 2번 탭을 누르면 새 사진 찍기 단계로 갑니다.');
+      } catch (err) {
+        console.error(err);
+        resetToImageReady();
+        sendToG2HUD(`요약 오류:\n${err.message}`, 'ERROR');
+        logStatus(`요약 실패: ${err.message}`);
+      }
+    }
+
+    // 초기 단계: 사진/기록을 비우고 새 사진 촬영 준비
+    function goToInitialStage() {
+      conversationLog = [];
+      currentImageBase64 = null;
+      try { sessionStorage.removeItem('even_g2_last_photo'); } catch (e) { /* 무시 */ }
+      previewEl.src = '';
+      previewEl.style.display = 'none';
+      placeholderEl.style.display = 'block';
+      appState = 'IDLE';
+      modeBadgeEl.textContent = '대기 중';
+      modeBadgeEl.classList.remove('ready');
+      ringBtnEl.classList.remove('listening');
+      ringBtnEl.textContent = '📸 새 사진 찍기 준비';
+      sendToG2HUD('새 사진을 찍을 준비가 됐어요.\nR1 링을 1번 눌러 촬영하세요.', 'IDLE');
+      logStatus('초기 단계로 돌아갔습니다. 새 사진을 찍으세요.');
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) startLiveCamera();
+    }
+
     function pcmBytesToBase64(u8) {
       let bin = '';
       const CH = 0x8000;
@@ -1612,6 +1708,10 @@
         startVoiceQuestion();
       } else if (appState === 'LISTENING') {
         if (recognition) recognition.stop();
+      } else if (appState === 'SUMMARY_VIEW') {
+        logStatus('요약 화면입니다. 꾹 누르면 추가 질문, 2번 탭은 새 사진 찍기 단계로 돌아갑니다.');
+      } else if (appState === 'SUMMARIZING' || appState === 'ANALYZING') {
+        logStatus('처리 중입니다. 잠시 기다려 주세요.');
       } else {
         logStatus('먼저 상단 [카메라로 사진 찍기]로 사진을 촬영해주세요.');
         sendToG2HUD('먼저 폰 화면에서\n사진을 촬영해주세요.', 'NO IMAGE');
@@ -1645,9 +1745,12 @@
         logStatus('뒤로가기: 라이브 카메라를 닫았습니다.');
         return;
       }
-      if (appState === 'IMAGE_READY') {
-        logStatus('뒤로가기: 카메라 화면으로 돌아갑니다.');
-        startLiveCamera();
+      if (appState === 'IMAGE_READY' || appState === 'SUMMARY_VIEW') {
+        goBackFromImage();
+        return;
+      }
+      if (appState === 'SUMMARIZING' || appState === 'ANALYZING') {
+        logStatus('처리 중입니다. 잠시 기다려 주세요.');
         return;
       }
       logStatus('뒤로갈 화면이 없어요.');
@@ -1930,7 +2033,8 @@
       ringBtnEl.textContent = '⏳ 자동 분석 중...';
       logStatus(`이미지 압축 완료 (${targetW}x${targetH}). AI 자동 분석을 시작합니다.`);
 
-      // 촬영 즉시 18가지 패턴 기반 자동 분석 실행
+      // 새 사진이므로 이전 대화 기록을 지우고 자동 분석 실행
+      conversationLog = [];
       analyzeImageAuto();
     }
 
@@ -2003,6 +2107,7 @@
         const { data } = await fetchWithKeyFailover(activeModel, payload);
 
         const answer = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '결과를 분석하지 못했습니다.';
+        conversationLog.push({ q: '처음 요약', a: answer });
         sendToG2HUD(answer, 'AUTO RESULT');
         logStatus('자동 분석 완료. 추가 질문이 있다면 R1 링이나 아래 입력창을 사용하세요.');
       } catch (err) {
@@ -2172,6 +2277,7 @@
         const { data } = await fetchWithKeyFailover(activeModel, payload);
 
         const answer = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '답변을 생성하지 못했습니다.';
+        conversationLog.push({ q: questionText, a: answer });
         sendToG2HUD(answer, 'ANSWER');
         logStatus('분석 완료. 같은 사진으로 추가 질문이 가능합니다.');
       } catch (err) {
