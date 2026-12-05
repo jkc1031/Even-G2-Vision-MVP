@@ -1,40 +1,27 @@
 {
-  "name": "Even G2 Lens",
-  "package_id": "com.jkc1031.eveng2lens",
   "edition": "202601",
-  "version": "1.0.35",
-  "min_app_version": "2.0.0",
-  "min_sdk_version": "0.0.12",
-  "description": "Even Realities G2 스마트 글래스용 AI 자동 비전 요약 및 음성 질문 앱",
+  "package_id": "com.personal.livetranslate",
+  "name": "LiveTranslate",
+  "version": "0.1.84",
+  "description": "Personal Live Translate HUD for Even G2",
   "entrypoint": "index.html",
+  "min_sdk_version": "0.1.6",
+  "supported_languages": [
+    "ko",
+    "en"
+  ],
   "permissions": [
     {
-      "name": "camera",
-      "desc": "스마트폰 카메라로 사진을 촬영합니다."
-    },
-    {
-      "name": "album",
-      "desc": "사진 앨범에서 분석할 이미지를 선택합니다."
-    },
-    {
       "name": "g2-microphone",
-      "desc": "Even G2 안경 마이크로 음성 질문을 입력합니다."
+      "desc": "Capture voice input from Even G2 glasses microphone for real-time translation"
     },
     {
       "name": "phone-microphone",
-      "desc": "스마트폰 마이크를 통한 음성 인식을 사용합니다."
+      "desc": "Capture voice input from smartphone or device microphone"
     },
     {
       "name": "network",
-      "desc": "Gemini API 및 앱에서 사용하는 외부 라이브러리에 연결합니다.",
-      "whitelist": [
-        "https://generativelanguage.googleapis.com",
-        "https://esm.sh",
-        "https://cdnjs.cloudflare.com"
-      ]
+      "desc": "Connect to Gemini Live and translation API endpoints"
     }
-  ],
-  "supported_languages": [
-    "ko"
   ]
 }
