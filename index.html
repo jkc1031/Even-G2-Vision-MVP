@@ -1,10 +1,10 @@
-<!-- Even G2 Lens - Version 1.0.36 -->
+<!-- Even G2 Lens - Version 1.0.38 -->
 <!DOCTYPE html>
 <html lang="ko" data-immersive-translate-page-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Even G2 Lens v1.0.36</title>
+  <title>Even G2 Lens v1.0.38</title>
   <!-- 배포용 ZIP 파일 생성 라이브러리 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
   <script type="module">
@@ -480,6 +480,22 @@
       white-space: pre-wrap; word-break: keep-all;
       overflow-y: auto; -webkit-overflow-scrolling: touch;
     }
+    /* v1.0.37: 저장 기록 목록 + 버튼 크기 */
+    .sdk-btn-row button { min-height: 56px; font-size: 16px; font-weight: 700; }
+    .archive-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: 12px; padding: 10px; margin-top: 12px; }
+    .archive-head { display: flex; justify-content: space-between; align-items: center; font-size: 14px; margin-bottom: 8px; }
+    .archive-head button { padding: 6px 10px; font-size: 12px; border-radius: 8px; border: none; background: #fee2e2; color: #991b1b; font-weight: 700; }
+    .archive-item { border-top: 1px solid #1e293b; padding: 8px 0; }
+    .archive-row { display: flex; gap: 6px; align-items: center; cursor: pointer; font-size: 13px; }
+    .archive-time { color: #94a3b8; white-space: nowrap; }
+    .archive-kind { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: #1e293b; color: #cbd5e1; white-space: nowrap; }
+    .archive-title { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .archive-one { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .archive-body { font-size: 12px; white-space: pre-wrap; word-break: keep-all; background: #0b0f14; padding: 8px; border-radius: 8px; margin: 6px 0 0; max-height: 300px; overflow-y: auto; }
+    .archive-actions { display: flex; gap: 6px; margin-top: 6px; }
+    .archive-actions button { padding: 6px 10px; font-size: 12px; border-radius: 8px; border: none; background: #334155; color: #e2e8f0; }
+    .archive-actions button.danger { background: #7f1d1d; color: #fecaca; }
+    .archive-empty { font-size: 13px; color: #94a3b8; padding: 8px 0; }
   </style>
 <style data-id="immersive-translate-input-injected-css"></style></head>
 <body>
@@ -488,7 +504,7 @@
   <div class="app-header">
     <div class="title-group">
       <span class="app-title">Even G2 Lens</span>
-      <span class="version-badge" id="versionBadge">v1.0.36</span>
+      <span class="version-badge" id="versionBadge">v1.0.38</span>
     </div>
     <div style="display:flex; align-items:center; gap:8px;">
       <button type="button" id="btnOpenApiKey" onclick="openApiModal()" title="API 키 설정 열기" style="font-size:12px; font-weight:600; padding:4px 10px; border-radius:8px; background:rgba(4,120,87,0.8); color:#fff; border:1px solid rgba(16,185,129,0.6); cursor:pointer;">⚙ API<span id="headerKeyCount" style="font-family:monospace; font-weight:400; opacity:0.85;"></span></button>
@@ -503,14 +519,14 @@
   <!-- 배포용 ZIP 패키지 카드 -->
   <div class="zip-card" id="zipCard">
     <div class="zip-card-header">
-      <span>📦 배포 패키지 (v1.0.36)</span>
+      <span>📦 배포 패키지 (v1.0.38)</span>
       <button onclick="toggleZipCard()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:15px;">✕</button>
     </div>
     <div class="zip-card-desc">
       GitHub Pages 또는 EvenHub(.ehpk) 배포용 <b>index.html + app.json</b> 패키지입니다. 미리보기 창에서 ZIP 다운로드가 차단되면 아래 복사 버튼을 이용하세요.
     </div>
     <div class="zip-card-actions">
-      <button class="btn-zip-download" onclick="downloadDeployZip()">⬇️ even-g2-lens-v1.0.36.zip 다운로드</button>
+      <button class="btn-zip-download" onclick="downloadDeployZip()">⬇️ even-g2-lens-v1.0.38.zip 다운로드</button>
       <button class="btn-zip-copy" onclick="copyManifestJson()">📋 app.json 복사</button>
       <button class="btn-zip-copy" onclick="copyCleanHtml()">📋 index.html 복사</button>
     </div>
@@ -549,8 +565,13 @@
 </div>
 
   <!-- 상태 로그 -->
-  <div class="log-box" id="statusLog">상태: v1.0.36 배포용 ZIP 파일 생성 중...</div>
+  <div class="log-box" id="statusLog">상태: v1.0.38 배포용 ZIP 파일 생성 중...</div>
   <!-- 3. 카메라 뷰파인더 / 찍힌 사진 프리뷰 -->
+  <!-- v1.0.37: 조작 버튼을 사진/결과 영역 위로 이동 (화면 크기와 무관하게 항상 보임) -->
+  <div class="sdk-btn-row" style="display:flex;gap:8px;margin-bottom:4px;">
+    <button class="btn-secondary" style="flex:1;" onclick="startSdkCapture('camera')">📷 기본 카메라 (확인 화면)</button>
+    <button class="btn-secondary" style="flex:1;" onclick="startSdkCapture('album')">🖼️ 앨범에서 고르기</button>
+  </div>
   <div class="camera-card">
     <div class="viewport">
       <span class="mode-badge" id="modeBadge">대기 중</span>
@@ -563,7 +584,7 @@
     <!-- 분석 결과 (사진 영역과 같은 크기) -->
     <div class="hud-wrapper">
       <div class="hud-header">
-        <span>EVEN G2 HUD DISPLAY (v1.0.36)</span>
+        <span>EVEN G2 HUD DISPLAY (v1.0.38)</span>
         <span id="hudStateTag">READY</span>
       </div>
       <div class="hud-screen" id="hudScreen">아래 [📷 기본 카메라]를 눌러 촬영하세요.</div>
@@ -573,10 +594,6 @@
   <!-- 4. 조작 버튼 -->
   <div class="controls">
     <!-- SDK 직접 호출 (폰 카메라/앨범을 앱에 바로 연결) -->
-    <div class="sdk-btn-row" style="display:flex;gap:8px;margin-bottom:8px;">
-      <button class="btn-secondary" style="flex:1;" onclick="startSdkCapture('camera')">📷 기본 카메라 (확인 화면)</button>
-      <button class="btn-secondary" style="flex:1;" onclick="startSdkCapture('album')">🖼️ 앨범에서 고르기</button>
-    </div>
     <!-- 웹 카메라 바로 찍기: 확인 화면 없이 미리보기에서 바로 촬영 -->
     <button class="btn-primary is-hidden-ui" id="btnLiveShot" style="width:100%;margin-bottom:8px;" onclick="onLiveShotClick()">🎥 웹 카메라로 바로 찍기</button>
 
@@ -601,11 +618,20 @@
 
   <canvas id="processCanvas" style="display:none"></canvas>
 
-  <script>
+    <!-- v1.0.37: 저장 기록 (요약 결과 자동 저장) -->
+  <div class="archive-card">
+    <div class="archive-head">
+      <span>📚 저장 기록 <b id="archiveCount">0건</b></span>
+      <button class="danger" onclick="deleteAllArchive()">전체 삭제</button>
+    </div>
+    <div id="archiveList"></div>
+  </div>
+
+<script>
     // ==========================================
     // 앱 버전 정보 (ZIP 파일명 및 app.json과 자동 동기화)
     // ==========================================
-    const APP_VERSION = '1.0.36';
+    const APP_VERSION = '1.0.38';
     const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
     // ==========================================
@@ -653,6 +679,8 @@
     // ==========================================
     window.addEventListener('DOMContentLoaded', () => {
       document.getElementById('versionBadge').textContent = `v${APP_VERSION}`;
+      loadArchive();
+      renderArchive();
       diagInit();
       try {
         const probeOpen = sessionStorage.getItem('even_g2_probe_open');
@@ -1718,11 +1746,125 @@
     }
 
     // 전체 요약 화면 표시
+
+    // ===== v1.0.37: 요약 결과 자동 저장 (폰 localStorage, 최근 30건, 최신이 위) =====
+    const ARCHIVE_KEY = 'g2_lens_archive_v1';
+    const ARCHIVE_MAX = 30;
+    let archiveItems = [];
+    let archiveExpandedId = null;
+
+    function archiveEsc(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function loadArchive() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || '[]');
+        archiveItems = Array.isArray(raw) ? raw : [];
+      } catch (e) { archiveItems = []; }
+    }
+    function saveArchive() {
+      while (archiveItems.length > ARCHIVE_MAX) archiveItems.pop();
+      try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archiveItems)); }
+      catch (e) { diagLog('저장 기록 실패', e && e.message ? e.message : String(e)); }
+    }
+    function archiveTitleOf(text) {
+      const m = String(text).match(/제목:\s*(.+)/);
+      return (m ? m[1] : String(text).split('\n')[0]).trim().slice(0, 30);
+    }
+    function archiveOneLineOf(text) {
+      const m = String(text).match(/한 줄 요약:\s*(.+)/);
+      return m ? m[1].trim().slice(0, 60) : '';
+    }
+    function addArchiveItem(kind, text) {
+      const body = String(text || '').trim();
+      if (!body) return;
+      // 같은 결과를 화면만 다시 연 경우 중복 저장 방지
+      if (archiveItems.length && archiveItems[0].kind === kind && archiveItems[0].body === body) return;
+      const now = new Date();
+      archiveItems.unshift({
+        id: now.getTime().toString(36) + Math.random().toString(36).slice(2, 7),
+        savedAt: now.toISOString(),
+        kind: kind,
+        title: archiveTitleOf(body),
+        oneLine: archiveOneLineOf(body),
+        body: body
+      });
+      saveArchive();
+      renderArchive();
+    }
+    function fmtArchiveTime(iso) {
+      const d = new Date(iso);
+      const p = (n) => String(n).padStart(2, '0');
+      return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+    function renderArchive() {
+      const box = document.getElementById('archiveList');
+      const cnt = document.getElementById('archiveCount');
+      if (!box || !cnt) return;
+      cnt.textContent = `${archiveItems.length}건`;
+      if (archiveItems.length === 0) {
+        box.innerHTML = '<div class="archive-empty">아직 저장된 결과가 없습니다. 사진을 분석하면 자동으로 저장됩니다.</div>';
+        return;
+      }
+      box.innerHTML = archiveItems.map((it) => {
+        const open = it.id === archiveExpandedId;
+        const kindLabel = it.kind === 'SUMMARY' ? '요약' : '자동';
+        return `<div class="archive-item">
+          <div class="archive-row" onclick="toggleArchiveItem('${it.id}')">
+            <span class="archive-time">${fmtArchiveTime(it.savedAt)}</span>
+            <span class="archive-kind">${kindLabel}</span>
+            <span class="archive-title">${archiveEsc(it.title)}</span>
+          </div>
+          ${it.oneLine ? `<div class="archive-one">${archiveEsc(it.oneLine)}</div>` : ''}
+          ${open ? `<pre class="archive-body">${archiveEsc(it.body)}</pre>` : ''}
+          <div class="archive-actions">
+            <button onclick="downloadArchiveItem('${it.id}')">TXT 저장</button>
+            <button class="danger" onclick="deleteArchiveItem('${it.id}')">삭제</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+    function toggleArchiveItem(id) {
+      archiveExpandedId = archiveExpandedId === id ? null : id;
+      renderArchive();
+    }
+    function deleteArchiveItem(id) {
+      if (!confirm('이 결과를 삭제할까요?')) return;
+      archiveItems = archiveItems.filter((it) => it.id !== id);
+      if (archiveExpandedId === id) archiveExpandedId = null;
+      saveArchive();
+      renderArchive();
+    }
+    function deleteAllArchive() {
+      if (archiveItems.length === 0) return;
+      if (!confirm(`저장 기록 ${archiveItems.length}건을 모두 삭제할까요?`)) return;
+      archiveItems = [];
+      archiveExpandedId = null;
+      saveArchive();
+      renderArchive();
+    }
+    function downloadArchiveItem(id) {
+      const it = archiveItems.find((x) => x.id === id);
+      if (!it) return;
+      const d = new Date(it.savedAt);
+      const p = (n) => String(n).padStart(2, '0');
+      const blob = new Blob(['\uFEFF' + it.body], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `even_g2_lens_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
     function showSummaryScreen(text) {
       appState = 'SUMMARY_VIEW';
-      ringBtnEl.textContent = '↩️ 2번 탭: 뒤로 / 1번 탭: 앞으로';
+      ringBtnEl.textContent = '↩️ 2번 탭: 뒤로 / 1번 탭: 다음 사진';
       sendToG2HUD(text, 'SUMMARY');
-      logStatus('전체 요약입니다. 2번 탭은 뒤로, 1번 탭은 앞으로 갑니다.');
+      addArchiveItem('SUMMARY', text);
+      logStatus('전체 요약입니다. 2번 탭은 뒤로, 1번 탭은 다음 사진 촬영입니다.');
     }
 
     // 질문·답변 기록으로 전체 요약을 만들어 요약 화면 표시. 성공하면 true
@@ -1834,10 +1976,9 @@
         captureFromLiveCamera();
         return;
       }
-      if ((appState === 'IMAGE_READY' || appState === 'SUMMARY_VIEW') && navForwardStack.length > 0) {
-        navGoForward();
-        return;
-      }
+      // v1.0.37: 1번 탭 = 항상 다음 사진 촬영. 앞으로 가기 기록 때문에 촬영이 막히지 않도록 비움
+      diagLog('R1 1번 탭', `상태 ${appState}`);
+      if (appState === 'IMAGE_READY' || appState === 'SUMMARY_VIEW' || appState === 'IDLE') navForwardStack = [];
       if (appState === 'CAMERA_LIVE') {
         captureFromLiveCamera();
       } else if (appState === 'IMAGE_READY' || appState === 'SUMMARY_VIEW' || appState === 'IDLE') {
@@ -1848,9 +1989,9 @@
       } else if (appState === 'LISTENING') {
         if (recognition) recognition.stop();
       } else if (appState === 'SUMMARY_VIEW') {
-        logStatus('요약 화면입니다. 꾹 누르면 추가 질문, 2번 탭은 새 사진 찍기 단계로 돌아갑니다.');
+        logStatus('요약 화면입니다. 꾹 누르면 추가 질문, 1번 탭은 다음 사진 촬영입니다.');
       } else if (appState === 'SUMMARIZING' || appState === 'ANALYZING') {
-        logStatus('처리 중입니다. 잠시 기다려 주세요.');
+        logStatus('AI 분석이 끝나면 1번 탭을 누르세요. (지금은 처리 중입니다)');
       } else {
         logStatus('먼저 상단 [카메라로 사진 찍기]로 사진을 촬영해주세요.');
         sendToG2HUD('먼저 폰 화면에서\n사진을 촬영해주세요.', 'NO IMAGE');
@@ -2330,6 +2471,7 @@
 
         const answer = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '결과를 분석하지 못했습니다.';
         conversationLog.push({ q: '처음 요약', a: answer });
+        addArchiveItem('AUTO', answer);
         sendToG2HUD(answer, 'AUTO RESULT');
         logStatus('자동 분석 완료. 추가 질문이 있다면 R1 링이나 아래 입력창을 사용하세요.');
       } catch (err) {
@@ -2457,6 +2599,49 @@
     // ==========================================
     // Step 3. Gemini 2.5 Flash 멀티모달 분석 (맞춤 질문)
     // ==========================================
+    // v1.0.38: 질문 맥락 = 처음 요약 + 이전 질문/답 (처음 요약은 항상 포함, 최근 대화 5개까지, 답은 1500자까지)
+    function buildQaContext() {
+      if (!conversationLog || conversationLog.length === 0) return '';
+      const items = conversationLog.length > 6
+        ? [conversationLog[0], ...conversationLog.slice(-5)]
+        : conversationLog.slice();
+      const lines = items.map((it, i) => {
+        const a = String(it.a || '').slice(0, 1500);
+        const label = it.q === '처음 요약' ? '처음 요약' : '이전 대화';
+        return `[${label} ${i + 1}] 질문: ${it.q}\n답: ${a}`;
+      });
+      return `[앞서 나눈 내용: 사진 요약과 이전 대화]\n${lines.join('\n\n')}\n\n[현재 질문]\n`;
+    }
+
+    // v1.0.38: 웹 검색을 켜서 호출하고, 실패하면 검색 없이 한 번 더 호출
+    async function fetchQaWithFallback(model, payload) {
+      try {
+        const { data } = await fetchWithKeyFailover(model, payload);
+        return data;
+      } catch (e) {
+        diagLog('검색 포함 질문 실패, 검색 없이 재시도', e && e.message ? e.message : String(e));
+        const { tools, ...plain } = payload;
+        const { data } = await fetchWithKeyFailover(model, plain);
+        return data;
+      }
+    }
+
+    // v1.0.38: 답변 본문 + 검색 출처 목록 (제목 기준, 최대 5개)
+    function buildAnswerWithSources(data) {
+      const cand = data?.candidates?.[0];
+      const text = (cand?.content?.parts || []).map((p) => p.text || '').join('').trim() || '답변을 생성하지 못했습니다.';
+      const chunks = cand?.groundingMetadata?.groundingChunks || [];
+      const seen = new Set();
+      const src = [];
+      chunks.forEach((c) => {
+        const uri = c.web?.uri;
+        if (!uri || seen.has(uri) || src.length >= 5) return;
+        seen.add(uri);
+        src.push(`${src.length + 1}. ${c.web?.title || uri}`);
+      });
+      return src.length ? `${text}\n\n[참고 출처]\n${src.join('\n')}` : text;
+    }
+
     async function analyzeImageWithQuestion(questionText, audioBase64 = null) {
       navResetHistory();
       if (getApiKeys().length === 0) {
@@ -2475,12 +2660,12 @@
       const payload = {
         systemInstruction: {
           parts: [{
-            text: "사용자가 첨부한 사진에 대해 질문한 내용에만 답하라. G2 안경 화면용이므로 볼드(**), 샵(#), 글머리 기호 같은 마크다운 기호 없이 순수 텍스트로 한국어로 답변하라. 줄 수 제한은 없고, 질문에 필요한 내용을 빠짐없이 담아라."
+            text: "사진과 앞에서 나눈 대화(사진 요약, 이전 질문과 답)를 기준으로 답하라. 사진에 없는 내용이 필요하면 검색 결과와 일반 지식을 활용해 보충하라. 짧게 한두 줄로 끝내지 말고 질문에 필요한 내용을 충분히 자세히 담아라. 볼드(**), 샵(#), 글머리 기호 같은 마크다운 기호 없이 순수 텍스트로 한국어로 답하라."
           }]
         },
         contents: [{
           parts: [
-            { text: audioBase64 ? '사진에 대해 말한 음성 질문에 답하세요. 음성이 들어 있습니다.' : questionText },
+            { text: buildQaContext() + (audioBase64 ? '사진에 대해 말한 음성 질문에 답하세요. 음성이 들어 있습니다.' : questionText) },
             ...(audioBase64 ? [{ inlineData: { mimeType: "audio/pcm;rate=16000", data: audioBase64 } }] : []),
             {
               inlineData: {
@@ -2490,6 +2675,7 @@
             }
           ]
         }],
+        tools: [{ google_search: {} }],
         generationConfig: {
           temperature: 0.3,
           maxOutputTokens: 3000
@@ -2497,9 +2683,9 @@
       };
 
       try {
-        const { data } = await fetchWithKeyFailover(activeModel, payload);
+        const data = await fetchQaWithFallback(activeModel, payload);
 
-        const answer = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '답변을 생성하지 못했습니다.';
+        const answer = buildAnswerWithSources(data);
         conversationLog.push({ q: questionText, a: answer });
         sendToG2HUD(answer, 'ANSWER');
         logStatus('분석 완료. 같은 사진으로 추가 질문이 가능합니다.');
