@@ -1,8 +1,12 @@
 {
-  "name": "Even G2 English Coach",
-  "version": "1.1.54",
-  "description": "Smart small-talk coach with Non-Intrusive Bottom Overlay AI Q&A on Even Realities G2 glasses",
+  "name": "Even G2 Lens",
+  "package_id": "com.jkc1031.eveng2lens",
+  "version": "1.0.41",
+  "description": "Even Realities G2 스마트 글래스용 AI 자동 비전 요약 및 음성 질문 앱",
+  "entrypoint": "index.html",
   "permissions": [
-    "g2-microphone"
+    "camera",
+    "microphone",
+    "network"
   ]
 }
