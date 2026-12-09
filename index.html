@@ -1,10 +1,10 @@
-<!-- Even G2 Lens - Version 1.0.41 -->
+<!-- Even G2 Lens - Version 1.0.42 -->
 <!DOCTYPE html>
 <html lang="ko" data-immersive-translate-page-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Even G2 Lens v1.0.41</title>
+  <title>Even G2 Lens v1.0.42</title>
   <!-- 배포용 ZIP 파일 생성 라이브러리 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
   <script type="module">
@@ -504,7 +504,7 @@
   <div class="app-header">
     <div class="title-group">
       <span class="app-title">Even G2 Lens</span>
-      <span class="version-badge" id="versionBadge">v1.0.41</span>
+      <span class="version-badge" id="versionBadge">v1.0.42</span>
     </div>
     <div style="display:flex; align-items:center; gap:8px;">
       <button type="button" id="btnOpenApiKey" onclick="openApiModal()" title="API 키 설정 열기" style="font-size:12px; font-weight:600; padding:4px 10px; border-radius:8px; background:rgba(4,120,87,0.8); color:#fff; border:1px solid rgba(16,185,129,0.6); cursor:pointer;">⚙ API<span id="headerKeyCount" style="font-family:monospace; font-weight:400; opacity:0.85;"></span></button>
@@ -519,7 +519,7 @@
   <!-- 배포용 ZIP 패키지 카드 -->
   <div class="zip-card" id="zipCard">
     <div class="zip-card-header">
-      <span>📦 배포 패키지 (v1.0.41)</span>
+      <span>📦 배포 패키지 (v1.0.42)</span>
       <button onclick="toggleZipCard()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:15px;">✕</button>
     </div>
     <div class="zip-card-desc">
@@ -631,7 +631,7 @@
     // ==========================================
     // 앱 버전 정보 (ZIP 파일명 및 app.json과 자동 동기화)
     // ==========================================
-    const APP_VERSION = '1.0.41';
+    const APP_VERSION = '1.0.42';
     const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
     // ==========================================
@@ -1141,6 +1141,10 @@
           markApiKeyCooldown(key, 60);
           logStatus(`API 키 ${getKeyIndexLabel(key)} 할당량 초과(429). 다음 키로 전환합니다.`);
           continue;
+        }
+        // v1.0.42: 400 중 "API key not valid"가 아닌 요청 형식 오류는 키를 막지 않고 실제 문구를 표시
+        if (status === 400 && !/API[ _]?key/i.test(data.error?.message || '')) {
+          throw new Error(`${data.error?.message || '요청 형식 오류'} [HTTP 400]`);
         }
         if (status === 400 || status === 401 || status === 403) {
           markApiKeyBlocked(key, 600, status);
@@ -2661,6 +2665,25 @@
       return src.length ? `${text}\n\n[참고 출처]\n${src.join('\n')}` : text;
     }
 
+    // v1.0.42: 원시 PCM(16kHz 16bit mono)에 WAV 헤더를 붙여 Gemini가 인식하는 audio/wav로 보냄
+    function wrapPcmAsWavBase64(pcmB64) {
+      const bin = atob(pcmB64);
+      const len = bin.length;
+      const buf = new ArrayBuffer(44 + len);
+      const v = new DataView(buf);
+      const put = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+      put(0, 'RIFF'); v.setUint32(4, 36 + len, true); put(8, 'WAVE');
+      put(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      put(36, 'data'); v.setUint32(40, len, true);
+      const u8 = new Uint8Array(buf);
+      for (let i = 0; i < len; i++) u8[44 + i] = bin.charCodeAt(i);
+      let out = '';
+      const CH = 0x8000;
+      for (let i = 0; i < u8.length; i += CH) out += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+      return btoa(out);
+    }
+
     async function analyzeImageWithQuestion(questionText, audioBase64 = null) {
       navResetHistory();
       if (getApiKeys().length === 0) {
@@ -2685,7 +2708,7 @@
         contents: [{
           parts: [
             { text: buildQaContext() + (audioBase64 ? '사진에 대해 말한 음성 질문에 답하세요. 음성이 들어 있습니다.' : questionText) },
-            ...(audioBase64 ? [{ inlineData: { mimeType: "audio/pcm;rate=16000", data: audioBase64 } }] : []),
+            ...(audioBase64 ? [{ inlineData: { mimeType: "audio/wav", data: wrapPcmAsWavBase64(audioBase64) } }] : []),
             {
               inlineData: {
                 mimeType: "image/jpeg",
