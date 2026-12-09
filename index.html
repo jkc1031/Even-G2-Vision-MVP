@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Even G2 Lens v1.0.45</title>
+  <title>Even G2 Lens v1.0.46</title>
   <!-- 배포용 ZIP 파일 생성 라이브러리 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
   <script type="module">
@@ -496,15 +496,6 @@
     .archive-actions button { padding: 6px 10px; font-size: 12px; border-radius: 8px; border: none; background: #334155; color: #e2e8f0; }
     .archive-actions button.danger { background: #7f1d1d; color: #fecaca; }
     .archive-empty { font-size: 13px; color: #94a3b8; padding: 8px 0; }
-      /* v1.0.45b: 하단 고정 디버그 패널 (스마트폰에서도 항상 보임, 접기/복사/지우기) */
-    body { padding-bottom: 240px; }
-    .diag-panel { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 480px; z-index: 9000; background: #0b1220; border-top: 2px solid #334155; border-radius: 12px 12px 0 0; padding: 6px 10px 8px; box-shadow: 0 -4px 14px rgba(0,0,0,0.5); }
-    .diag-panel-title { font-size: 12px; color: #94a3b8; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    .diag-panel-title .diag-btns { display: flex; gap: 6px; }
-    .diag-panel-title button { font-size: 12px; padding: 4px 9px; border-radius: 6px; border: 1px solid #334155; background: #111827; color: #e2e8f0; }
-    #diagEvenLine { font-size: 11px; color: #94a3b8; margin-bottom: 4px; }
-    #diagLog { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: #a7f3d0; white-space: pre-wrap; word-break: break-all; max-height: 30vh; overflow-y: auto; line-height: 1.4; }
-    .diag-panel.collapsed #diagEvenLine, .diag-panel.collapsed #diagLog { display: none; }
   </style>
 <style data-id="immersive-translate-input-injected-css"></style></head>
 <body>
@@ -513,7 +504,7 @@
   <div class="app-header">
     <div class="title-group">
       <span class="app-title">Even G2 Lens</span>
-      <span class="version-badge" id="versionBadge">v1.0.45</span>
+      <span class="version-badge" id="versionBadge">v1.0.46</span>
     </div>
     <div style="display:flex; align-items:center; gap:8px;">
       <button type="button" id="btnOpenApiKey" onclick="openApiModal()" title="API 키 설정 열기" style="font-size:12px; font-weight:600; padding:4px 10px; border-radius:8px; background:rgba(4,120,87,0.8); color:#fff; border:1px solid rgba(16,185,129,0.6); cursor:pointer;">⚙ API<span id="headerKeyCount" style="font-family:monospace; font-weight:400; opacity:0.85;"></span></button>
@@ -640,7 +631,7 @@
     // ==========================================
     // 앱 버전 정보 (ZIP 파일명 및 app.json과 자동 동기화)
     // ==========================================
-    const APP_VERSION = '1.0.45';
+    const APP_VERSION = '1.0.46';
     const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
     // ==========================================
@@ -817,34 +808,6 @@
         const r = e && e.reason;
         diagLog('오류(Promise)', String((r && r.message) || r));
       });
-    }
-
-    function diagCopy() {
-      const text = diagEntries.length ? diagEntries.join('\n') : '(기록 없음)';
-      const fallbackCopy = () => {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        document.body.appendChild(ta);
-        ta.select();
-        let ok = false;
-        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-        ta.remove();
-        showToast(ok ? '진단 로그를 복사했습니다.' : '복사 실패. 패널 글을 길게 눌러 직접 복사해 주세요.', ok ? 'info' : 'warn');
-      };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(
-          () => showToast('진단 로그를 복사했습니다.', 'info'),
-          fallbackCopy
-        );
-      } else {
-        fallbackCopy();
-      }
-    }
-
-    function diagClear() {
-      diagEntries = [];
-      diagSave();
-      diagRender();
     }
 
     // ==========================================
@@ -2711,8 +2674,66 @@
       return btoa(out);
     }
 
+    // v1.0.46: 음성 질문 답변만 폰 MacroDroid TTS로 전송 (사진 촬영만 할 때는 보내지 않음)
+    const MACRODROID_TTS_URL = "https://trigger.macrodroid.com/d3dddfe1-5870-4efa-b864-7322657885a8/even_tts";
+    let mdAnswerQueue = [];
+    let mdAnswerTimer = null;
+
+    // 답변 원문을 그대로 읽되, 참고 출처 목록은 빼고 짧은 문장 덩어리로 나눔
+    function splitAnswerForTts(text, max = 180) {
+      const clean = String(text || '').replace(/\[참고 출처\][\s\S]*$/, '').replace(/\s+/g, ' ').trim();
+      if (!clean) return [];
+      const sentences = clean.match(/[^.!?。]+[.!?。]?/g) || [clean];
+      const chunks = [];
+      let cur = '';
+      for (const raw of sentences) {
+        const sent = raw.trim();
+        if (!sent) continue;
+        if (cur && (cur + ' ' + sent).length > max) { chunks.push(cur.trim()); cur = sent; }
+        else cur = (cur + ' ' + sent).trim();
+      }
+      if (cur) chunks.push(cur.trim());
+      return chunks.flatMap((t) => (t.length <= max ? [t] : t.match(new RegExp('.{1,' + max + '}', 'g')) || []));
+    }
+
+    function resetAnswerTtsQueue() {
+      mdAnswerQueue = [];
+      if (mdAnswerTimer) { clearTimeout(mdAnswerTimer); mdAnswerTimer = null; }
+    }
+
+    function speakAnswerViaMacroDroid(answer) {
+      resetAnswerTtsQueue();
+      mdAnswerQueue = splitAnswerForTts(answer);
+      if (!mdAnswerQueue.length) return;
+      logStatus('답변을 MacroDroid로 읽어 주는 중입니다.');
+      mdPumpAnswerTts();
+    }
+
+    function mdPumpAnswerTts() {
+      mdAnswerTimer = null;
+      const text = mdAnswerQueue.shift();
+      if (!text) return;
+      sendToMacroDroidTts(text);
+      // 완료 신호가 없어서 글자 수로 읽는 시간을 대략 잡고 다음 덩어리를 보냄
+      const wait = Math.max(2000, text.length * 150);
+      mdAnswerTimer = setTimeout(mdPumpAnswerTts, wait);
+    }
+
+    function sendToMacroDroidTts(text) {
+      const url = MACRODROID_TTS_URL + '?text=' + encodeURIComponent(text);
+      try {
+        fetch(url, { mode: 'no-cors', cache: 'no-store' }).catch((err) => {
+          diagLog('MacroDroid 전송 실패', String(err && err.message || err));
+          logStatus('MacroDroid 전송 실패: 인터넷 연결을 확인해 주세요.');
+        });
+      } catch (e) {
+        diagLog('MacroDroid 전송 오류', String(e && e.message || e));
+      }
+    }
+
     async function analyzeImageWithQuestion(questionText, audioBase64 = null) {
       navResetHistory();
+      if (audioBase64) resetAnswerTtsQueue(); // 새 음성 질문이면 이전 답변 읽기를 멈춤
       if (getApiKeys().length === 0) {
         logStatus('상단에 Gemini API 키를 먼저 입력하고 저장해주세요.');
         sendToG2HUD('상단에 Gemini API 키를\n먼저 입력하고 저장해주세요.', 'NO KEY');
@@ -2767,6 +2788,7 @@
         const answer = buildAnswerWithSources(data);
         conversationLog.push({ q: questionText, a: answer });
         sendToG2HUD(answer, 'ANSWER');
+        if (audioBase64) speakAnswerViaMacroDroid(answer);
         logStatus('분석 완료. 같은 사진으로 추가 질문이 가능합니다.');
       } catch (err) {
         console.error(err);
@@ -2778,41 +2800,4 @@
     }
   </script>
 
-  <!-- v1.0.45b: 하단 고정 디버그 패널 -->
-  <div class="diag-panel" id="diagPanel">
-    <div class="diag-panel-title">
-      <span>🛠 디버그 로그 (최근 40줄)</span>
-      <div class="diag-btns">
-        <button type="button" onclick="diagToggle()">접기/펼치기</button>
-        <button type="button" onclick="diagCopy()">복사</button>
-        <button type="button" onclick="diagClear()">지우기</button>
-      </div>
-    </div>
-    <div id="diagEvenLine"></div>
-    <div id="diagLog">(기록 없음)</div>
-  </div>
-  <script>
-    function diagToggle() {
-      document.getElementById('diagPanel').classList.toggle('collapsed');
-    }
-    function diagCopy() {
-      const text = document.getElementById('diagLog').textContent || '';
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      let ok = false;
-      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-      document.body.removeChild(ta);
-      logStatus(ok ? '디버그 로그를 복사했습니다.' : '복사 실패. 로그를 길게 눌러 직접 선택해 주세요.');
-    }
-    function diagClear() {
-      diagEntries = [];
-      try { sessionStorage.removeItem(DIAG_STORAGE_KEY); } catch (e) { /* 무시 */ }
-      diagRender();
-      logStatus('디버그 로그를 지웠습니다.');
-    }
-  </script>
 </body></html>
