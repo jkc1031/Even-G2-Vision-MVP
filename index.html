@@ -1,10 +1,10 @@
-<!-- Even G2 Lens - Version 1.0.42 -->
+<!-- Even G2 Lens - Version 1.0.43 -->
 <!DOCTYPE html>
 <html lang="ko" data-immersive-translate-page-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Even G2 Lens v1.0.42</title>
+  <title>Even G2 Lens v1.0.43</title>
   <!-- 배포용 ZIP 파일 생성 라이브러리 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
   <script type="module">
@@ -504,7 +504,7 @@
   <div class="app-header">
     <div class="title-group">
       <span class="app-title">Even G2 Lens</span>
-      <span class="version-badge" id="versionBadge">v1.0.42</span>
+      <span class="version-badge" id="versionBadge">v1.0.43</span>
     </div>
     <div style="display:flex; align-items:center; gap:8px;">
       <button type="button" id="btnOpenApiKey" onclick="openApiModal()" title="API 키 설정 열기" style="font-size:12px; font-weight:600; padding:4px 10px; border-radius:8px; background:rgba(4,120,87,0.8); color:#fff; border:1px solid rgba(16,185,129,0.6); cursor:pointer;">⚙ API<span id="headerKeyCount" style="font-family:monospace; font-weight:400; opacity:0.85;"></span></button>
@@ -519,7 +519,7 @@
   <!-- 배포용 ZIP 패키지 카드 -->
   <div class="zip-card" id="zipCard">
     <div class="zip-card-header">
-      <span>📦 배포 패키지 (v1.0.42)</span>
+      <span>📦 배포 패키지 (v1.0.43)</span>
       <button onclick="toggleZipCard()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:15px;">✕</button>
     </div>
     <div class="zip-card-desc">
@@ -631,7 +631,7 @@
     // ==========================================
     // 앱 버전 정보 (ZIP 파일명 및 app.json과 자동 동기화)
     // ==========================================
-    const APP_VERSION = '1.0.42';
+    const APP_VERSION = '1.0.43';
     const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
     // ==========================================
@@ -1094,9 +1094,10 @@
     // 실패 처리 규칙 (통역 앱과 동일)
     // 429 → 60초 제외 후 다음 키 / 400·401·403 → 600초 제외 후 다음 키
     // 5xx → 키는 제외하지 않고 다음 키로 한 번 더 / 네트워크 오류 → 마지막 시도면 throw, 아니면 다음 키
-    async function fetchWithKeyFailover(modelName, payload) {
+    // v1.0.43 2/3: maxAttempts로 키 시도 횟수 상한을 둘 수 있음 (질문 경로는 최대 3회)
+    async function fetchWithKeyFailover(modelName, payload, maxAttempts = Infinity) {
       const keys = getApiKeys();
-      const attemptsLimit = Math.max(1, keys.length);
+      const attemptsLimit = Math.min(Math.max(1, keys.length), maxAttempts);
       let lastError = null;
       let lastRes = null;
       let lastData = {};
@@ -1541,7 +1542,7 @@
         return;
       }
       // v1.0.40: 요약 화면에서 꾹 누르면 사진 화면으로 돌아가 추가 질문을 받음
-      if (appState === 'SUMMARY_VIEW') showImageScreen();
+      if (appState === 'SUMMARY_VIEW') showImageScreen({ quiet: true });
       if (appState !== 'IMAGE_READY') {
         logStatus('지금은 질문을 받을 수 없어요. 답변이 끝난 뒤 다시 눌러주세요.');
         return;
@@ -1752,7 +1753,7 @@
     }
 
     // 사진 화면 표시 (질문 가능 상태)
-    function showImageScreen() {
+    function showImageScreen(opts = {}) {
       if (!currentImageBase64) {
         appState = 'IDLE';
         logStatus('보관된 사진이 없습니다.');
@@ -1764,7 +1765,9 @@
       previewEl.style.display = 'block';
       resetToImageReady();
       const last = conversationLog[conversationLog.length - 1];
-      sendToG2HUD(last ? last.a : '사진 화면입니다.\nR1 링을 꾹 누르면 질문할 수 있어요.', 'READY');
+      // v1.0.43: 요약 화면에서 꾹 누른 경우 이전 답을 다시 보내지 않고 질문 안내만 표시
+      if (opts.quiet) sendToG2HUD('질문을 말씀해 주세요.', 'READY');
+      else sendToG2HUD(last ? last.a : '사진 화면입니다.\nR1 링을 꾹 누르면 질문할 수 있어요.', 'READY');
       logStatus('사진 화면입니다. 꾹 누르면 질문, 2번 탭은 뒤로, 1번 탭은 앞으로 갑니다.');
     }
 
@@ -2639,12 +2642,15 @@
     // v1.0.38: 웹 검색을 켜서 호출하고, 실패하면 검색 없이 한 번 더 호출
     async function fetchQaWithFallback(model, payload) {
       try {
-        const { data } = await fetchWithKeyFailover(model, payload);
+        const { data } = await fetchWithKeyFailover(model, payload, 3);
         return data;
       } catch (e) {
-        diagLog('검색 포함 질문 실패, 검색 없이 재시도', e && e.message ? e.message : String(e));
+        const msg = e && e.message ? e.message : String(e);
+        diagLog('질문 실패', msg);
+        // v1.0.43 2/3: 검색 도구가 있던 요청만 검색 없이 한 번 더 보냄. 429(할당량)면 재시도하지 않고 원문 문구를 표시
+        if (!payload.tools || /HTTP 429\]/.test(msg)) throw e;
         const { tools, ...plain } = payload;
-        const { data } = await fetchWithKeyFailover(model, plain);
+        const { data } = await fetchWithKeyFailover(model, plain, 3);
         return data;
       }
     }
@@ -2707,7 +2713,7 @@
         },
         contents: [{
           parts: [
-            { text: buildQaContext() + (audioBase64 ? '사진에 대해 말한 음성 질문에 답하세요. 음성이 들어 있습니다.' : questionText) },
+            { text: buildQaContext() + (audioBase64 ? '사진에 대해 말한 음성 질문에 답하세요. 음성이 들어 있습니다. 앞의 요약이나 이전 답은 다시 말하지 말고 지금 질문에만 답하세요.' : questionText) },
             ...(audioBase64 ? [{ inlineData: { mimeType: "audio/wav", data: wrapPcmAsWavBase64(audioBase64) } }] : []),
             {
               inlineData: {
@@ -2717,7 +2723,8 @@
             }
           ]
         }],
-        tools: [{ google_search: {} }],
+        // v1.0.43 1/3: 음성 질문은 검색 도구를 빼고 보냄 (공부 앱 음성 요청과 같은 구조, 429 원인 후보 제거)
+        ...(audioBase64 ? {} : { tools: [{ google_search: {} }] }),
         generationConfig: {
           temperature: 0.3,
           maxOutputTokens: 3000
