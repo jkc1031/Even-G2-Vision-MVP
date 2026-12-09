@@ -1,10 +1,10 @@
-<!-- Even G2 Lens - Version 1.0.44 -->
+<!-- Even G2 Lens - Version 1.0.45 -->
 <!DOCTYPE html>
 <html lang="ko" data-immersive-translate-page-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Even G2 Lens v1.0.44</title>
+  <title>Even G2 Lens v1.0.45</title>
   <!-- 배포용 ZIP 파일 생성 라이브러리 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" crossorigin="anonymous"></script>
   <script type="module">
@@ -496,12 +496,15 @@
     .archive-actions button { padding: 6px 10px; font-size: 12px; border-radius: 8px; border: none; background: #334155; color: #e2e8f0; }
     .archive-actions button.danger { background: #7f1d1d; color: #fecaca; }
     .archive-empty { font-size: 13px; color: #94a3b8; padding: 8px 0; }
-      /* v1.0.44: 하단 디버그 패널 (번역 앱과 동일 방식) */
-    .diag-panel { margin: 12px 0 8px; background: #0b1220; border: 1px solid #1e293b; border-radius: 10px; padding: 8px 10px; }
-    .diag-panel-title { font-size: 11px; color: #94a3b8; margin-bottom: 4px; display:flex; justify-content:space-between; align-items:center; }
-    .diag-panel-title button { font-size: 11px; padding: 2px 8px; border-radius: 6px; border: 1px solid #334155; background: #111827; color: #cbd5e1; }
+      /* v1.0.45b: 하단 고정 디버그 패널 (스마트폰에서도 항상 보임, 접기/복사/지우기) */
+    body { padding-bottom: 240px; }
+    .diag-panel { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 480px; z-index: 9000; background: #0b1220; border-top: 2px solid #334155; border-radius: 12px 12px 0 0; padding: 6px 10px 8px; box-shadow: 0 -4px 14px rgba(0,0,0,0.5); }
+    .diag-panel-title { font-size: 12px; color: #94a3b8; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .diag-panel-title .diag-btns { display: flex; gap: 6px; }
+    .diag-panel-title button { font-size: 12px; padding: 4px 9px; border-radius: 6px; border: 1px solid #334155; background: #111827; color: #e2e8f0; }
     #diagEvenLine { font-size: 11px; color: #94a3b8; margin-bottom: 4px; }
-    #diagLog { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: #a7f3d0; white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow-y: auto; line-height: 1.4; }
+    #diagLog { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: #a7f3d0; white-space: pre-wrap; word-break: break-all; max-height: 30vh; overflow-y: auto; line-height: 1.4; }
+    .diag-panel.collapsed #diagEvenLine, .diag-panel.collapsed #diagLog { display: none; }
   </style>
 <style data-id="immersive-translate-input-injected-css"></style></head>
 <body>
@@ -510,7 +513,7 @@
   <div class="app-header">
     <div class="title-group">
       <span class="app-title">Even G2 Lens</span>
-      <span class="version-badge" id="versionBadge">v1.0.44</span>
+      <span class="version-badge" id="versionBadge">v1.0.45</span>
     </div>
     <div style="display:flex; align-items:center; gap:8px;">
       <button type="button" id="btnOpenApiKey" onclick="openApiModal()" title="API 키 설정 열기" style="font-size:12px; font-weight:600; padding:4px 10px; border-radius:8px; background:rgba(4,120,87,0.8); color:#fff; border:1px solid rgba(16,185,129,0.6); cursor:pointer;">⚙ API<span id="headerKeyCount" style="font-family:monospace; font-weight:400; opacity:0.85;"></span></button>
@@ -525,7 +528,7 @@
   <!-- 배포용 ZIP 패키지 카드 -->
   <div class="zip-card" id="zipCard">
     <div class="zip-card-header">
-      <span>📦 배포 패키지 (v1.0.44)</span>
+      <span>📦 배포 패키지 (v1.0.45)</span>
       <button onclick="toggleZipCard()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:15px;">✕</button>
     </div>
     <div class="zip-card-desc">
@@ -637,7 +640,7 @@
     // ==========================================
     // 앱 버전 정보 (ZIP 파일명 및 app.json과 자동 동기화)
     // ==========================================
-    const APP_VERSION = '1.0.44';
+    const APP_VERSION = '1.0.45';
     const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
     // ==========================================
@@ -1100,7 +1103,7 @@
     // 실패 처리 규칙 (통역 앱과 동일)
     // 429 → 60초 제외 후 다음 키 / 400·401·403 → 600초 제외 후 다음 키
     // 5xx → 키는 제외하지 않고 다음 키로 한 번 더 / 네트워크 오류 → 마지막 시도면 throw, 아니면 다음 키
-    // v1.0.44 2/3: maxAttempts로 키 시도 횟수 상한을 둘 수 있음 (질문 경로는 최대 3회)
+    // v1.0.45 2/3: maxAttempts로 키 시도 횟수 상한을 둘 수 있음 (질문 경로는 최대 3회)
     async function fetchWithKeyFailover(modelName, payload, maxAttempts = Infinity) {
       const keys = getApiKeys();
       const attemptsLimit = Math.min(Math.max(1, keys.length), maxAttempts);
@@ -1120,7 +1123,7 @@
 
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${key}`;
         const reqBody = JSON.stringify(payload);
-        // v1.0.44 2/3: 요청 정보를 하단 디버그 패널에 기록 (키 값은 표시하지 않음)
+        // v1.0.45 2/3: 요청 정보를 하단 디버그 패널에 기록 (키 값은 표시하지 않음)
         diagLog('요청 전송', `${modelName} · ${getKeyIndexLabel(key)} · ${(reqBody.length / 1024).toFixed(0)}KB · 검색도구 ${payload.tools ? '있음' : '없음'} · 시도 ${attempt + 1}/${attemptsLimit}`);
         let response;
         try {
@@ -1140,7 +1143,7 @@
         const data = await response.json().catch(() => ({}));
 
         if (!response.ok) {
-          // v1.0.44 2/3: Google 원문 오류를 그대로 기록 (코드, 상태, 메시지, 상세)
+          // v1.0.45 2/3: Google 원문 오류를 그대로 기록 (코드, 상태, 메시지, 상세)
           const detailTxt = data.error?.details ? ' · details ' + JSON.stringify(data.error.details).slice(0, 300) : '';
           diagLog(`HTTP ${response.status} 오류`, `${getKeyIndexLabel(key)} · status ${data.error?.status || '-'} · code ${data.error?.code || '-'} · ${data.error?.message || '(메시지 없음)'}${detailTxt}`);
         }
@@ -1783,7 +1786,7 @@
       previewEl.style.display = 'block';
       resetToImageReady();
       const last = conversationLog[conversationLog.length - 1];
-      // v1.0.44: 요약 화면에서 꾹 누른 경우 이전 답을 다시 보내지 않고 질문 안내만 표시
+      // v1.0.45: 요약 화면에서 꾹 누른 경우 이전 답을 다시 보내지 않고 질문 안내만 표시
       if (opts.quiet) sendToG2HUD('질문을 말씀해 주세요.', 'READY');
       else sendToG2HUD(last ? last.a : '사진 화면입니다.\nR1 링을 꾹 누르면 질문할 수 있어요.', 'READY');
       logStatus('사진 화면입니다. 꾹 누르면 질문, 2번 탭은 뒤로, 1번 탭은 앞으로 갑니다.');
@@ -2665,7 +2668,7 @@
       } catch (e) {
         const msg = e && e.message ? e.message : String(e);
         diagLog('질문 실패', msg);
-        // v1.0.44 2/3: 검색 도구가 있던 요청만 검색 없이 한 번 더 보냄. 429(할당량)면 재시도하지 않고 원문 문구를 표시
+        // v1.0.45 2/3: 검색 도구가 있던 요청만 검색 없이 한 번 더 보냄. 429(할당량)면 재시도하지 않고 원문 문구를 표시
         if (!payload.tools || /HTTP 429\]/.test(msg)) throw e;
         const { tools, ...plain } = payload;
         const { data } = await fetchWithKeyFailover(model, plain, 3);
@@ -2723,7 +2726,7 @@
       sendToG2HUD(`질문: ${questionText}\n\n답변 생성 중...`, 'THINKING');
       logStatus(`[${activeModel}] 모델로 질문 전송 중...`);
 
-      // v1.0.44 2/3: 음성 길이(초)와 사진 크기 기록 (PCM 16kHz 16bit 기준 32000바이트/초)
+      // v1.0.45 2/3: 음성 길이(초)와 사진 크기 기록 (PCM 16kHz 16bit 기준 32000바이트/초)
       if (audioBase64) {
         const pcmBytes = Math.floor(audioBase64.length * 3 / 4);
         const photoKB = currentImageBase64 ? Math.round(currentImageBase64.length * 3 / 4 / 1024) : 0;
@@ -2750,7 +2753,7 @@
             }
           ]
         }],
-        // v1.0.44 1/3: 음성 질문은 검색 도구를 빼고 보냄 (공부 앱 음성 요청과 같은 구조, 429 원인 후보 제거)
+        // v1.0.45 1/3: 음성 질문은 검색 도구를 빼고 보냄 (공부 앱 음성 요청과 같은 구조, 429 원인 후보 제거)
         ...(audioBase64 ? {} : { tools: [{ google_search: {} }] }),
         generationConfig: {
           temperature: 0.3,
@@ -2775,13 +2778,41 @@
     }
   </script>
 
-  <!-- v1.0.44: 하단 디버그 패널 -->
+  <!-- v1.0.45b: 하단 고정 디버그 패널 -->
   <div class="diag-panel" id="diagPanel">
     <div class="diag-panel-title">
       <span>🛠 디버그 로그 (최근 40줄)</span>
-      <button type="button" onclick="(function(){var t=document.getElementById('diagLog').textContent;if(navigator.clipboard)navigator.clipboard.writeText(t);})()">복사</button>
+      <div class="diag-btns">
+        <button type="button" onclick="diagToggle()">접기/펼치기</button>
+        <button type="button" onclick="diagCopy()">복사</button>
+        <button type="button" onclick="diagClear()">지우기</button>
+      </div>
     </div>
     <div id="diagEvenLine"></div>
     <div id="diagLog">(기록 없음)</div>
   </div>
+  <script>
+    function diagToggle() {
+      document.getElementById('diagPanel').classList.toggle('collapsed');
+    }
+    function diagCopy() {
+      const text = document.getElementById('diagLog').textContent || '';
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      logStatus(ok ? '디버그 로그를 복사했습니다.' : '복사 실패. 로그를 길게 눌러 직접 선택해 주세요.');
+    }
+    function diagClear() {
+      diagEntries = [];
+      try { sessionStorage.removeItem(DIAG_STORAGE_KEY); } catch (e) { /* 무시 */ }
+      diagRender();
+      logStatus('디버그 로그를 지웠습니다.');
+    }
+  </script>
 </body></html>
